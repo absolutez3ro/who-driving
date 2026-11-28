@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Common/GGSShop.h"
+#include "GGSShop.h"
 #include "GameFramework/PlayerController.h"
 #include "GShopPlayerController.generated.h"
 

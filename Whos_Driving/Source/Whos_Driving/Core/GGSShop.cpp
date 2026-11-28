@@ -1,6 +1,6 @@
 
 
-#include "Common/GGSShop.h"
+#include "GGSShop.h"
 #include "Net/UnrealNetwork.h" 
 #include "GameFramework/PlayerState.h"
 #include "GVehicleModuleComponent.h"

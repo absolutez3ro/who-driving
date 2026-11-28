@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Common/GGameState.h"
+#include "GGameState.h"
 #include "Net/UnrealNetwork.h"
 #include "GGIWhosDriving.h"
 #include "GEconomicDataAsset.h"

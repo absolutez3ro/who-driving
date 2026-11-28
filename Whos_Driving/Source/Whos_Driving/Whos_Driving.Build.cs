@@ -40,7 +40,9 @@ public class Whos_Driving : ModuleRules
 			"Whos_Driving/Vehicle",
 			"Whos_Driving/Vehicle/Common",
 			"Whos_Driving/Vehicle/Components",
-			"Whos_Driving/Vehicle/Modules"
+			"Whos_Driving/Vehicle/Modules",
+			"Whos_Driving/Core",
+			"Whos_Driving/DataAssets"
 		});
 
 		// Uncomment if you are using Slate UI

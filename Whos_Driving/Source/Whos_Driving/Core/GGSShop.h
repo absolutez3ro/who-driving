@@ -6,7 +6,7 @@
 #include "GVehicleMovementComponent.h"
 #include "GPlayerCar.h"
 #include "GGIWhosDriving.h"
-#include "Common/GShopDataAsset.h"
+#include "GShopDataAsset.h"
 #include "GameFramework/GameStateBase.h"
 #include "GGSShop.generated.h"
 

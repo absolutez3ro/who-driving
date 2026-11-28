@@ -4,7 +4,7 @@
 #include "GVehicleSeatingComponent.h"
 #include "GVehicleMovementComponent.h"
 #include "GVehicleModuleComponent.h"
-#include "Vehicle/Modules/GVehicleDoorModule.h"
+#include "GVehicleDoorModule.h"
 #include "GPlayerCar.h"
 #include "GPlayerController.h"
 #include "Whos_DrivingCharacter.h"
@@ -17,7 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
-#include "Common/GPlayersDataAsset.h"
+#include "GPlayersDataAsset.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVehicleCombat, Log, All);
 
