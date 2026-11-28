@@ -22,6 +22,7 @@ class UGBoxComponent;
 class UEnhancedInputLocalPlayerSubsystem;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FGOnModuleInfoUpdated, FName, moduleId, float, currentHpInPercentage, EGModuleState, moduleState, int32, actualRepairCost);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnPauseCalled);
 UENUM()
 enum class EGCombatAction : uint8
 {
@@ -139,6 +140,9 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FGOnModuleInfoUpdated OnModuleInfoUpdated;
 
+	UPROPERTY(BlueprintAssignable)
+	FGOnPauseCalled OnPauseCalled;
+	bool pauseToggled=false;
 	UPROPERTY()
 	FOnSkillCheck OnSkillCheck;
 	// Fires when the ammunition in the hands changes, including another weapon or another character.
@@ -155,6 +159,8 @@ public:
 	UFUNCTION(Exec)
 	void ExecSetSFXVolume(float newVolume);
 
+	UFUNCTION(Client, reliable, BlueprintCallable)
+	void LeaveRace();
 protected:
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type endPlayReason) override;
@@ -223,8 +229,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Mapping Contexts")
 	TObjectPtr<UInputMappingContext> seatedCombatMappingContext;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Mapping Contexts")
+	TObjectPtr<UInputMappingContext> PauseMappingContext;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Actions")
 	TObjectPtr<UInputAction> lookAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Actions")
+	TObjectPtr<UInputAction> triggerPauseAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Actions")
 	TObjectPtr<UInputAction> repairAction;
@@ -281,7 +293,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UGSkillCheckDataAsset> skillCheckData;
-
 private:
 	void RequestWindowToggle();
 	void RefreshSeatedCombatInput(UEnhancedInputLocalPlayerSubsystem& input);
@@ -292,6 +303,8 @@ private:
 		EGModuleState& state, int32& repairCost) const;
 	AWhos_DrivingCharacter* FindReviveTarget() const;
 	void UpdateInteractionFeedback();
+	UFUNCTION(BlueprintCallable)
+	void ShowPauseMenu();
 	FText GetInteractionKey(const UInputAction* action) const;
 	bool IsRadioTargetValid(AGPlayerCar* vehicle, const FVector& origin, const FVector& direction) const;
 	bool IsVehicleOccupant() const;

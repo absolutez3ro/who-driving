@@ -38,8 +38,8 @@ class WHOS_DRIVING_API UGGIWhosDriving : public UGameInstance
 	GENERATED_BODY()
 
 public:
+	void LeaveSession();
 	void Init() override;
-	void ReturnToMainMenu() override;
 
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	void HostSessionLAN(FString sessionName);
@@ -147,7 +147,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Audio")
 	TObjectPtr<USoundBase> chaseMusic;
 
-	
+	UPROPERTY(EditDefaultsOnly, Category = "Leave")
+	TSoftObjectPtr<UWorld> mainMenuLevel;
 private:
 	bool useSteam=true;
 	TSharedPtr<IInputProcessor> returnToMenuInput;

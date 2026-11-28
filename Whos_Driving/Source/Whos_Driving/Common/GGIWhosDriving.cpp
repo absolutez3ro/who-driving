@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "GPlayerController.h"
 #include "Engine/NetDriver.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
@@ -16,65 +17,10 @@
 #include "Widgets/SViewport.h"
 #include "GAudioManagerSubsystem.h"
 
-namespace
-{
-	const FName mainMenuLevel(TEXT("/Game/FirstPerson/levels/Lvl_MainMenu"));
-
-	class FReturnToMenuInputProcessor final : public IInputProcessor
-	{
-	public:
-		explicit FReturnToMenuInputProcessor(UGGIWhosDriving* gameInstance)
-			: gameInstance(gameInstance)
-		{
-		}
-
-		void Tick(float, FSlateApplication&, TSharedRef<ICursor>) override {}
-
-		bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& event) override
-		{
-			UGGIWhosDriving* instance = gameInstance.Get();
-			if (!instance || event.GetKey() != EKeys::Escape)
-			{
-				return false;
-			}
-
-			const UGameViewportClient* viewport = instance->GetGameViewportClient();
-			const TSharedPtr<SViewport> viewportWidget = viewport ? viewport->GetGameViewportWidget() : nullptr;
-			const int32 userIndex = event.GetUserIndex();
-			if (!viewportWidget || (!viewportWidget->HasUserFocus(userIndex).IsSet() && !viewportWidget->HasUserFocusedDescendants(userIndex)))
-			{
-				return false;
-			}
-
-			const FString levelName = UGameplayStatics::GetCurrentLevelName(instance);
-			if (levelName.IsEmpty() || levelName == TEXT("Lvl_MainMenu") || levelName == TEXT("Lvl_MainMenuHelper"))
-			{
-				return false;
-			}
-
-			if (!event.IsRepeat())
-			{
-				instance->ReturnToMainMenu();
-			}
-			return true;
-		}
-
-	private:
-		TWeakObjectPtr<UGGIWhosDriving> gameInstance;
-	};
-}
 void UGGIWhosDriving::Init()
 {
 	Super::Init();
 	LoadEconomicData();
-
-	// Handle Escape when a game widget has keyboard focus, including UI-only input mode.
-	if (FSlateApplication::IsInitialized())
-	{
-		returnToMenuInput = MakeShared<FReturnToMenuInputProcessor>(this);
-		FSlateApplication::Get().RegisterInputPreProcessor(returnToMenuInput, 0);
-	}
-
 	if (GEngine)
 	{
 		GEngine->OnNetworkFailure().AddUObject(this, &UGGIWhosDriving::HandleNetworkFailure);
@@ -125,24 +71,6 @@ void UGGIWhosDriving::Shutdown()
 
 	Super::Shutdown();
 }
-
-void UGGIWhosDriving::ReturnToMainMenu()
-{
-	if (IOnlineSubsystem* subsystem = IOnlineSubsystem::Get(mySessionSystem))
-	{
-		const IOnlineSessionPtr sessionInterface = subsystem->GetSessionInterface();
-		if (sessionInterface && sessionInterface->GetNamedSession(NAME_GameSession)
-			&& sessionInterface->GetSessionState(NAME_GameSession) != EOnlineSessionState::Destroying)
-		{
-			DestroySession();
-		}
-	}
-
-	// Steam uses the menu as a listen server. The offline menu can load without a net driver.
-	const bool bSteamAvailable = IOnlineSubsystem::Get(FName(TEXT("Steam"))) != nullptr;
-	UGameplayStatics::OpenLevel(this, mainMenuLevel, true, bSteamAvailable ? TEXT("listen") : TEXT(""));
-}
-
 
 // configuration bullsh
 
@@ -203,6 +131,7 @@ FString UGGIWhosDriving::GetNetDriverInfo() const
 }
 
 //HOST
+
 
 void UGGIWhosDriving::HostSessionLAN(FString sessionName)
 {
@@ -449,6 +378,7 @@ void UGGIWhosDriving::OnDestroySessionBeforJoiningComplete(FName sessionName, bo
 		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("Session NOT eliminated!"));
 	}
 }
+
 //SEARCH
 
 void UGGIWhosDriving::FindSessions()
@@ -890,6 +820,35 @@ void UGGIWhosDriving::FetchCarData() {
 	else
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("FAILED TO FIND CAR IN GI")));
+	}
+}
+
+void UGGIWhosDriving::LeaveSession()
+{
+	UWorld* World = GetWorld();
+	if (!(World))
+	{
+		return;
+	}
+	if (World->GetNetMode() == NM_ListenServer)
+	{
+		// Host: tell every remote player to leave first
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			AGPlayerController* PC = Cast<AGPlayerController>(It->Get());
+			if (PC && !PC->IsLocalController())
+			{
+				PC->LeaveRace();
+			}
+		}
+		// Short delay so the RPCs are sent before the host's net driver shuts down
+		FTimerHandle LeaveTimerHandle;
+		World->GetTimerManager().SetTimer(LeaveTimerHandle, this, &UGGIWhosDriving::DestroySession, 0.5f, false);
+		UGameplayStatics::OpenLevelBySoftObjectPtr(this, mainMenuLevel);
+
+	}else
+	{
+		DestroySession();
 	}
 }
 

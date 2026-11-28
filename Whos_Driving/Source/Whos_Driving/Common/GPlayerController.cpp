@@ -47,6 +47,7 @@ void AGPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 void AGPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	pauseToggled = false;
 	bShowMouseCursor = false;
 	bEnableClickEvents = false;
 	bEnableMouseOverEvents = false;
@@ -61,6 +62,9 @@ void AGPlayerController::BeginPlay()
 			if (mouseLookMappingContext)
 			{
 				subsystem->AddMappingContext(mouseLookMappingContext, 1);
+			}
+			if (PauseMappingContext) {
+				subsystem->AddMappingContext(PauseMappingContext, 3);
 			}
 		}
 	}
@@ -124,6 +128,10 @@ void AGPlayerController::SetupInputComponent()
 	if (repairAction)
 	{
 		enhancedInput->BindAction(repairAction.Get(), ETriggerEvent::Started, this, &AGPlayerController::TryToCallSkillcheck);
+	}
+	if (triggerPauseAction)
+	{
+		enhancedInput->BindAction(triggerPauseAction.Get(), ETriggerEvent::Started, this, &AGPlayerController::ShowPauseMenu);
 	}
 	if (interactAction)
 	{
@@ -1066,5 +1074,67 @@ void AGPlayerController::RequestLevelEnd_Implementation()
 	if (AWhos_DrivingGameMode* gm = GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>())
 	{
 		gm->OnLevelEnd();
+	}
+}
+
+
+void AGPlayerController::ShowPauseMenu()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (pauseToggled)
+	{
+		FInputModeGameOnly InputMode;
+		bShowMouseCursor = false;
+		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			if (vehicleMappingContext)
+			{
+				subsystem->AddMappingContext(vehicleMappingContext, 0);
+			}
+			if (mouseLookMappingContext)
+			{
+				subsystem->AddMappingContext(mouseLookMappingContext, 1);
+			}
+			if (gameplayMappingContext) {
+				subsystem->AddMappingContext(gameplayMappingContext, 2);
+			}
+			if (skillcheckMappingContext) {
+				subsystem->AddMappingContext(skillcheckMappingContext, 10);
+			}
+		}
+		SetInputMode(InputMode);
+	}
+	else
+	{
+		FInputModeGameAndUI InputMode;
+		bShowMouseCursor = true;
+		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			if (vehicleMappingContext)
+			{
+				subsystem->RemoveMappingContext(vehicleMappingContext);
+			}
+			if (mouseLookMappingContext)
+			{
+				subsystem->RemoveMappingContext(mouseLookMappingContext);
+			}
+			if (gameplayMappingContext) {
+				subsystem->RemoveMappingContext(gameplayMappingContext);
+			}
+			if (skillcheckMappingContext) {
+				subsystem->RemoveMappingContext(skillcheckMappingContext);
+			}
+		}
+		SetInputMode(InputMode);
+	}
+	OnPauseCalled.Broadcast();
+	pauseToggled = !(pauseToggled);
+}
+
+void AGPlayerController::LeaveRace_Implementation()
+{
+	if (UGGIWhosDriving* GI = GetGameInstance<UGGIWhosDriving>())
+	{
+		GI->LeaveSession();
 	}
 }
