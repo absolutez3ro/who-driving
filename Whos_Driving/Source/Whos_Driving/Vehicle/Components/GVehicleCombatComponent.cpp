@@ -537,9 +537,12 @@ void UGVehicleCombatComponent::TryFire()
 		   *GetNameSafe(hit.GetActor()), *GetNameSafe(hit.GetComponent()));
 	if (bHit && hit.GetActor())
 	{
+		//UGameplayStatics::ApplyPointDamage(hit.GetActor(), FMath::Max(0.0f, weapon->GetDamage()),
+		//								   (target - muzzle).GetSafeNormal(), hit, GetPlayerController(), weapon,
+		//								   definition->DamageType);
 		UGameplayStatics::ApplyPointDamage(hit.GetActor(), FMath::Max(0.0f, weapon->GetDamage()),
-										   (target - muzzle).GetSafeNormal(), hit, GetPlayerController(), weapon,
-										   definition->DamageType);
+											   direction, hit, GetPlayerController(), weapon,
+											   definition->DamageType);
 	}
 	++confirmedShots;
 	weapon->MulticastShot(bHit ? hit.ImpactPoint : end, bHit);
