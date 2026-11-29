@@ -5,45 +5,67 @@
 #include "GGameState.h"
 #include "GPlayerCar.h"
 #include "GEconomicDataAsset.h"
+#include "Interfaces/OnlineIdentityInterface.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "GPlayerController.h"
 #include "Engine/NetDriver.h"
-#include "Framework/Application/IInputProcessor.h"
-#include "Framework/Application/SlateApplication.h"
 #include "Interfaces/OnlineExternalUIInterface.h"
 #include "GVehicleModuleComponent.h"
 #include "Widgets/SViewport.h"
 #include "GAudioManagerSubsystem.h"
 
+
+
+bool UGGIWhosDriving::IsSteamClientRunning() const
+{
+#if PLATFORM_WINDOWS
+	return FPlatformProcess::IsApplicationRunning(TEXT("steam.exe"));
+#else
+	return false;
+#endif
+}
+
+
 void UGGIWhosDriving::Init()
 {
 	Super::Init();
 	LoadEconomicData();
+	LoadGameSettingsData();
+	ApplySaveSettingsData();
+	
 	if (GEngine)
 	{
 		GEngine->OnNetworkFailure().AddUObject(this, &UGGIWhosDriving::HandleNetworkFailure);
 		GEngine->OnTravelFailure().AddUObject(this, &UGGIWhosDriving::HandleTravelFailure);
 	}
-	if (IOnlineSubsystem* steamSubsystem = IOnlineSubsystem::Get(FName(TEXT("Steam"))))
-	{
-		IOnlineSessionPtr sessionInterface = steamSubsystem->GetSessionInterface();
-		if (sessionInterface.IsValid())
+	if (IsSteamClientRunning()){
+		if (IOnlineSubsystem* steamSubsystem = IOnlineSubsystem::Get(FName(TEXT("Steam"))))
 		{
-			inviteAcceptedDelegateHandle = sessionInterface->AddOnSessionUserInviteAcceptedDelegate_Handle(FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &UGGIWhosDriving::OnSessionUserInviteAccepted));
+			IOnlineSessionPtr sessionInterface = steamSubsystem->GetSessionInterface();
+			if (sessionInterface.IsValid())
+			{
+				inviteAcceptedDelegateHandle = sessionInterface->AddOnSessionUserInviteAcceptedDelegate_Handle(FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &UGGIWhosDriving::OnSessionUserInviteAccepted));
+			}
+			else
+			{
+				useSteam = false;
+				GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("SESSION INTERFACE INVALID")));
+			}
 		}
 		else
 		{
 			useSteam = false;
-			GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("SESSION INTERFACE INVALID")));
+			GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Yellow, FString::Printf(TEXT("WARNING. No online subsystem steam found. You CAN'T accept invites/host steam sessions.")));
 		}
 	}
 	else
 	{
 		useSteam = false;
-		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Yellow, FString::Printf(TEXT("WARNING. No online subsystem steam found. You CAN'T accept invites/host steam sessions.")));
+		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Yellow, FString::Printf(TEXT("WARNING. Steam not running. You CAN'T accept invites/host steam sessions.")));
 	}
+
 	if (UGAudioManagerSubsystem* audioManager = GetSubsystem<UGAudioManagerSubsystem>())
 	{
 		audioManager->ConfigureMixer(soundMix, masterClass, musicClass, SFXClass);
@@ -54,22 +76,59 @@ void UGGIWhosDriving::Init()
 
 void UGGIWhosDriving::Shutdown()
 {
-	if (returnToMenuInput && FSlateApplication::IsInitialized())
+	if (IsSteamClientRunning())
 	{
-		FSlateApplication::Get().UnregisterInputPreProcessor(returnToMenuInput);
-	}
-	returnToMenuInput.Reset();
-
-	if (IOnlineSubsystem* steamSubsystem = IOnlineSubsystem::Get(FName(TEXT("Steam"))))
-	{
-		IOnlineSessionPtr sessionInterface = steamSubsystem->GetSessionInterface();
-		if (sessionInterface.IsValid())
+		if (IOnlineSubsystem* steamSubsystem = IOnlineSubsystem::Get(FName(TEXT("Steam"))))
 		{
-			sessionInterface->ClearOnSessionUserInviteAcceptedDelegate_Handle(inviteAcceptedDelegateHandle);
+			IOnlineSessionPtr sessionInterface = steamSubsystem->GetSessionInterface();
+			if (sessionInterface.IsValid())
+			{
+				sessionInterface->ClearOnSessionUserInviteAcceptedDelegate_Handle(inviteAcceptedDelegateHandle);
+			}
 		}
 	}
-
 	Super::Shutdown();
+}
+
+void UGGIWhosDriving::LoadGameSettingsData()
+{
+	if(UGameplayStatics::DoesSaveGameExist(gameSettingsSlot, 0))
+	{
+
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT(" gameSettings Exists"));
+		}
+		gameSettings = Cast<UGSaveGameSettings>(UGameplayStatics::LoadGameFromSlot(gameSettingsSlot, 0));
+	}
+	else
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("gameSettings doesn't exists"));
+		}
+		// hell if i know why does it need a cast
+		gameSettings = Cast<UGSaveGameSettings>(UGameplayStatics::CreateSaveGameObject(UGSaveGameSettings::StaticClass()));
+	}
+	ApplySaveSettingsData();
+}
+
+void UGGIWhosDriving::SaveGameSettingsData()
+{
+	UGameplayStatics::SaveGameToSlot(gameSettings, gameSettingsSlot, 0);
+}
+
+void UGGIWhosDriving::ApplySaveSettingsData()
+{
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Applying change"));
+	}
+	UGameUserSettings* settings = UGameUserSettings::GetGameUserSettings();
+	settings->SetFullscreenMode(gameSettings->fullScreen);
+	settings->ApplySettings(false);
+	SaveGameSettingsData();
 }
 
 // configuration bullsh
@@ -320,7 +379,12 @@ void UGGIWhosDriving::DestroySession()
 			{
 				destroySessionDelegateHandle = sessionInterface->AddOnDestroySessionCompleteDelegate_Handle(
 					FOnDestroySessionCompleteDelegate::CreateUObject(this, &UGGIWhosDriving::OnDestroySessionBeforJoiningComplete));
-			}else
+			}else if(currentlyLeavingSession)
+			{
+				destroySessionDelegateHandle = sessionInterface->AddOnDestroySessionCompleteDelegate_Handle(
+					FOnDestroySessionCompleteDelegate::CreateUObject(this, &UGGIWhosDriving::OnDestroySessionWhileLeavingComplete));
+			}
+			else
 			{
 			destroySessionDelegateHandle = sessionInterface->AddOnDestroySessionCompleteDelegate_Handle(
 				FOnDestroySessionCompleteDelegate::CreateUObject(this, &UGGIWhosDriving::OnDestroySessionComplete));
@@ -328,6 +392,11 @@ void UGGIWhosDriving::DestroySession()
 
 			if (!sessionInterface->DestroySession(NAME_GameSession))
 			{
+				if(currentlyLeavingSession)
+				{
+					currentlyLeavingSession = false;
+					UGameplayStatics::OpenLevelBySoftObjectPtr(this, mainMenuLevel);
+				}
 				sessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(destroySessionDelegateHandle);
 				GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("No session to destroy!"));
 			}
@@ -379,6 +448,29 @@ void UGGIWhosDriving::OnDestroySessionBeforJoiningComplete(FName sessionName, bo
 	}
 }
 
+
+void UGGIWhosDriving::OnDestroySessionWhileLeavingComplete(FName sessionName, bool bWasSuccessful)
+{
+	IOnlineSubsystem* onlineSubsystem = IOnlineSubsystem::Get(mySessionSystem);
+	if (onlineSubsystem)
+	{
+		IOnlineSessionPtr sessionInterface = onlineSubsystem->GetSessionInterface();
+		if (sessionInterface.IsValid())
+		{
+			sessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(destroySessionDelegateHandle);
+		}
+	}
+	if (bWasSuccessful)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Session eliminated!"));
+		currentlyLeavingSession = false;
+		UGameplayStatics::OpenLevelBySoftObjectPtr(this, mainMenuLevel);
+	}
+	else
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("Session NOT eliminated!"));
+	}
+}
 //SEARCH
 
 void UGGIWhosDriving::FindSessions()
@@ -823,8 +915,31 @@ void UGGIWhosDriving::FetchCarData() {
 	}
 }
 
+
+FString UGGIWhosDriving::GetSteamNickname() const
+{
+	FString name="player";
+	if (useSteam) {
+		if (IOnlineSubsystem* steamSubsystem = IOnlineSubsystem::Get(FName(TEXT("Steam"))))
+		{
+			IOnlineIdentityPtr identity = steamSubsystem->GetIdentityInterface();
+			if (identity.IsValid() && identity->GetLoginStatus(0) == ELoginStatus::LoggedIn)
+			{
+				const FString steamName = identity->GetPlayerNickname(0);
+				if (!steamName.IsEmpty())
+				{
+					name = steamName;
+				}
+			}
+		}
+	}
+	return name;
+}
+
+
 void UGGIWhosDriving::LeaveSession()
 {
+	currentlyLeavingSession = true;
 	UWorld* World = GetWorld();
 	if (!(World))
 	{
@@ -844,11 +959,9 @@ void UGGIWhosDriving::LeaveSession()
 		// Short delay so the RPCs are sent before the host's net driver shuts down
 		FTimerHandle LeaveTimerHandle;
 		World->GetTimerManager().SetTimer(LeaveTimerHandle, this, &UGGIWhosDriving::DestroySession, 0.5f, false);
-		UGameplayStatics::OpenLevelBySoftObjectPtr(this, mainMenuLevel);
 
 	}else
 	{
 		DestroySession();
 	}
 }
-

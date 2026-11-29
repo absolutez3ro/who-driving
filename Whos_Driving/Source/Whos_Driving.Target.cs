@@ -11,5 +11,6 @@ public class Whos_DrivingTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
 		ExtraModuleNames.Add("Whos_Driving");
-	}
+		ExtraModuleNames.Add("WhosDrivingSteamBoot");
+    }
 }

@@ -12,5 +12,6 @@ public class Whos_DrivingEditorTarget : TargetRules
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
 		ExtraModuleNames.Add("Whos_Driving");
 		ExtraModuleNames.Add("WhosDrivingCombatEditor");
-	}
+		ExtraModuleNames.Add("WhosDrivingSteamBoot");
+    }
 }

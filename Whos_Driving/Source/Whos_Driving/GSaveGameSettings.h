@@ -1,0 +1,20 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/SaveGame.h"
+#include "GSaveGameSettings.generated.h"
+
+/**
+ * 
+ */
+UCLASS()
+class WHOS_DRIVING_API UGSaveGameSettings : public USaveGame
+{
+	GENERATED_BODY()
+	
+public:
+	UPROPERTY(BlueprintReadWrite)
+	TEnumAsByte<EWindowMode::Type> fullScreen= EWindowMode::WindowedFullscreen;
+};
