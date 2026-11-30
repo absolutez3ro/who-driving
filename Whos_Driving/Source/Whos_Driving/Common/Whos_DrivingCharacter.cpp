@@ -8,6 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "GGIWhosDriving.h"
 #include "enhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -64,6 +65,11 @@ AWhos_DrivingCharacter::AWhos_DrivingCharacter()
 		hitBox->SetGenerateOverlapEvents(false);
 	}
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	UGGIWhosDriving* GI = GetGameInstance<UGGIWhosDriving>();
+	if (GI)
+	{
+		cameraSensitivity =GI->GetSaveManager()->gameSettings->sensetivity;
+	}
 }
 
 void AWhos_DrivingCharacter::PreInitializeComponents()
@@ -194,4 +200,9 @@ void AWhos_DrivingCharacter::DoJumpEnd()
 {
 	// pass StopJumping to the character
 	StopJumping();
+}
+
+void AWhos_DrivingCharacter::SetSensetivity(float newSesetivity)
+{
+	cameraSensitivity = newSesetivity;
 }

@@ -5,10 +5,11 @@
 #include "CoreMinimal.h"
 #include "Saving/GSaveGameSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Common/GPlayerController.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GSaveFileManager.generated.h"
 
-
+class AGPlayerController;
 UCLASS(BlueprintType)
 class WHOS_DRIVING_API UGSaveFileManager : public UGameInstanceSubsystem
 {
@@ -27,8 +28,10 @@ public:
 	TArray<FIntPoint> GetResolutions();
 	UFUNCTION(BlueprintCallable, Category = "save")
 	void SetResolution(FIntPoint newRes);
+	UFUNCTION(BlueprintCallable, Category = "save")
+	void SetSensetivity(float newSensetivity);
 private:
 	void LoadGameSettingsData();
 	void SaveGameSettingsData();
-	
+
 };

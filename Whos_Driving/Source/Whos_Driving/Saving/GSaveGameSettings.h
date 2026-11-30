@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Whos_DrivingCharacter.h"
 #include "GameFramework/SaveGame.h"
 #include "GSaveGameSettings.generated.h"
 
@@ -21,5 +22,7 @@ public:
 	FIntPoint windowedResolution = FIntPoint(1280, 720);
 	UPROPERTY(BlueprintReadWrite)
 	FIntPoint fullScreenResolution = FIntPoint(1920, 1080);
+	UPROPERTY(BlueprintReadOnly)
+	float sensetivity = 1.0f;
 };
 

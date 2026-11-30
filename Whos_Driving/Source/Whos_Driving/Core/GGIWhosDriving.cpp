@@ -739,6 +739,7 @@ bool UGGIWhosDriving::JoinSessionByIndex(int32 sessionIndex, int32 type)
 
 void UGGIWhosDriving::PlusMoney(int32 amount)
 {
+
 	moneyCount += amount;
 	if (moneyCount < 0)
 	{

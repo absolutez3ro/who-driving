@@ -105,3 +105,18 @@ void UGSaveFileManager::SetResolution(FIntPoint newRes)
 	}
 	ApplySaveSettingsData();
 }
+void UGSaveFileManager::SetSensetivity(float newSensetivity)
+{
+	gameSettings->sensetivity = newSensetivity;
+	UGameInstance* GI = GetGameInstance();
+	if (GI)
+	{
+		AGPlayerController* PC = Cast<AGPlayerController>(GI->GetFirstLocalPlayerController());
+		if (PC)
+		{
+			AWhos_DrivingCharacter* character = PC->GetChar();
+			character->SetSensetivity(gameSettings->sensetivity);
+		}
+	}
+	ApplySaveSettingsData();
+}
