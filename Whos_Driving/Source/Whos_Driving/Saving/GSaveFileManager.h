@@ -30,6 +30,13 @@ public:
 	void SetResolution(FIntPoint newRes);
 	UFUNCTION(BlueprintCallable, Category = "save")
 	void SetSensetivity(float newSensetivity);
+
+	UFUNCTION(BlueprintCallable, Category = "save")
+	void SetMasterVolume(float newMasterVolume);
+	UFUNCTION(BlueprintCallable, Category = "save")
+	void SetMusicVolume(float newMusicVolume);
+	UFUNCTION(BlueprintCallable, Category = "save")
+	void SetSFXVolume(float newSFXVolume);
 private:
 	void LoadGameSettingsData();
 	void SaveGameSettingsData();

@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Saving/GSaveFileManager.h"
+#include "GAudioManagerSubsystem.h"
 #include "GSharedData.h"
 #include "Engine/GameInstance.h"
 #include "OnlineSubsystem.h"
@@ -103,6 +104,7 @@ public:
 	int32 moneyStored = 0;
 	UFUNCTION(BlueprintPure)
 	UGSaveFileManager* GetSaveManager() const;
+	UGAudioManagerSubsystem* GetAudioManager() const;
 protected:
 	void SaveCarData(TArray<FGVehicleModuleState>& moduleStates, float currentHealth, float baseHealth);
 	FCarData carData;

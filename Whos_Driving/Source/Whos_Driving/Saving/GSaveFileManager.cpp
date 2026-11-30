@@ -2,6 +2,7 @@
 
 
 #include "Saving/GSaveFileManager.h"
+#include "GGIWhosDriving.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/GameUserSettings.h"
 
@@ -118,5 +119,37 @@ void UGSaveFileManager::SetSensetivity(float newSensetivity)
 			character->SetSensetivity(gameSettings->sensetivity);
 		}
 	}
-	ApplySaveSettingsData();
+	SaveGameSettingsData();
+}
+
+void UGSaveFileManager::SetMasterVolume(float newMasterVolume)
+{
+	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
+	if (GI)
+	{
+		gameSettings->masterVolume = newMasterVolume;
+		GI->GetAudioManager()->SetMasterVolume(newMasterVolume);
+	}
+	SaveGameSettingsData();
+}
+
+void UGSaveFileManager::SetMusicVolume(float newMusicVolume)
+{
+	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
+	if (GI)
+	{
+		gameSettings->masterVolume = newMusicVolume;
+		GI->GetAudioManager()->SetMusicVolume(newMusicVolume);
+	}
+	SaveGameSettingsData();
+}
+void UGSaveFileManager::SetSFXVolume(float newSFXVolume)
+{
+	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
+	if (GI)
+	{
+		gameSettings->masterVolume = newSFXVolume;
+		GI->GetAudioManager()->SetSFXVolume(newSFXVolume);
+	}
+	SaveGameSettingsData();
 }

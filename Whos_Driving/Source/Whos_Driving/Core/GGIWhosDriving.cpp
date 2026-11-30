@@ -928,3 +928,7 @@ UGSaveFileManager* UGGIWhosDriving::GetSaveManager() const
 {
 	return GetSubsystem<UGSaveFileManager>();
 }
+UGAudioManagerSubsystem* UGGIWhosDriving::GetAudioManager() const
+{
+	return GetSubsystem<UGAudioManagerSubsystem>();
+}

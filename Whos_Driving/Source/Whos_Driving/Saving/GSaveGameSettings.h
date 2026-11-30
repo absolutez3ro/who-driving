@@ -24,5 +24,11 @@ public:
 	FIntPoint fullScreenResolution = FIntPoint(1920, 1080);
 	UPROPERTY(BlueprintReadOnly)
 	float sensetivity = 1.0f;
+	UPROPERTY(BlueprintReadOnly)
+	float masterVolume = 1.0f;
+	UPROPERTY(BlueprintReadOnly)
+	float musicVolume = 1.0f;
+	UPROPERTY(BlueprintReadOnly)
+	float sfxVolume = 1.0f;
 };
 
