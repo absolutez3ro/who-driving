@@ -4,10 +4,9 @@
 
 
 #include "CoreMinimal.h"
-#include "GSaveGameSettings.h"
+#include "Saving/GSaveFileManager.h"
 #include "GSharedData.h"
 #include "Engine/GameInstance.h"
-#include "GameFramework/GameUserSettings.h"
 #include "OnlineSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "OnlineSessionSettings.h"
@@ -102,13 +101,8 @@ public:
 	FCharacterUpgradeData characterUpgradeData;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Economic")
 	int32 moneyStored = 0;
-
-	UPROPERTY(Transient, BlueprintReadWrite, Category = "save")
-	TObjectPtr<UGSaveGameSettings> gameSettings;
-	UPROPERTY(BlueprintReadWrite, Category = "save")
-	FString gameSettingsSlot="GameSettings";
-	UFUNCTION(BlueprintCallable, Category = "save")
-	void ApplySaveSettingsData();
+	UFUNCTION(BlueprintPure)
+	UGSaveFileManager* GetSaveManager() const;
 protected:
 	void SaveCarData(TArray<FGVehicleModuleState>& moduleStates, float currentHealth, float baseHealth);
 	FCarData carData;
@@ -169,8 +163,6 @@ private:
 	bool currentlyJoining = false;
 	bool openUIAfterHosting = false;
 	FOnlineSessionSearchResult pendingInviteResult;
-	void LoadGameSettingsData();
-	void SaveGameSettingsData();
 	FString GetNetDriverInfo() const;
 	void FindLANSessions();
 	void FindSteamSessions();

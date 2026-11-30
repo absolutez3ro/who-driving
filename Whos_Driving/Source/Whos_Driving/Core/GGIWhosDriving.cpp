@@ -32,9 +32,6 @@ void UGGIWhosDriving::Init()
 {
 	Super::Init();
 	LoadEconomicData();
-	LoadGameSettingsData();
-	ApplySaveSettingsData();
-	
 	if (GEngine)
 	{
 		GEngine->OnNetworkFailure().AddUObject(this, &UGGIWhosDriving::HandleNetworkFailure);
@@ -88,47 +85,6 @@ void UGGIWhosDriving::Shutdown()
 		}
 	}
 	Super::Shutdown();
-}
-
-void UGGIWhosDriving::LoadGameSettingsData()
-{
-	if(UGameplayStatics::DoesSaveGameExist(gameSettingsSlot, 0))
-	{
-
-		if (GEngine)
-		{
-			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT(" gameSettings Exists"));
-		}
-		gameSettings = Cast<UGSaveGameSettings>(UGameplayStatics::LoadGameFromSlot(gameSettingsSlot, 0));
-	}
-	else
-	{
-		if (GEngine)
-		{
-			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("gameSettings doesn't exists"));
-		}
-		// hell if i know why does it need a cast
-		gameSettings = Cast<UGSaveGameSettings>(UGameplayStatics::CreateSaveGameObject(UGSaveGameSettings::StaticClass()));
-	}
-	ApplySaveSettingsData();
-}
-
-void UGGIWhosDriving::SaveGameSettingsData()
-{
-	UGameplayStatics::SaveGameToSlot(gameSettings, gameSettingsSlot, 0);
-}
-
-void UGGIWhosDriving::ApplySaveSettingsData()
-{
-
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Applying change"));
-	}
-	UGameUserSettings* settings = UGameUserSettings::GetGameUserSettings();
-	settings->SetFullscreenMode(gameSettings->fullScreen);
-	settings->ApplySettings(false);
-	SaveGameSettingsData();
 }
 
 // configuration bullsh
@@ -964,4 +920,10 @@ void UGGIWhosDriving::LeaveSession()
 	{
 		DestroySession();
 	}
+}
+
+
+UGSaveFileManager* UGGIWhosDriving::GetSaveManager() const
+{
+	return GetSubsystem<UGSaveFileManager>();
 }

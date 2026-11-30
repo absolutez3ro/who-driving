@@ -17,4 +17,9 @@ class WHOS_DRIVING_API UGSaveGameSettings : public USaveGame
 public:
 	UPROPERTY(BlueprintReadWrite)
 	TEnumAsByte<EWindowMode::Type> fullScreen= EWindowMode::WindowedFullscreen;
+	UPROPERTY(BlueprintReadWrite)
+	FIntPoint windowedResolution = FIntPoint(1280, 720);
+	UPROPERTY(BlueprintReadWrite)
+	FIntPoint fullScreenResolution = FIntPoint(1920, 1080);
 };
+
