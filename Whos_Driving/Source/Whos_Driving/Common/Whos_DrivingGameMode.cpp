@@ -243,6 +243,8 @@ void AWhos_DrivingGameMode::Logout(AController* exitingController)
 
 void AWhos_DrivingGameMode::RestartCurrentLevel()
 {
-	FString currentLevelName = GetWorld()->GetName();
-	UGameplayStatics::OpenLevel(GetWorld(), FName(*currentLevelName));
+	if (UWorld* World = GetWorld())
+	{
+		World->ServerTravel(TEXT("?Restart"));   // reloads the current map, clients follow
+	}
 }

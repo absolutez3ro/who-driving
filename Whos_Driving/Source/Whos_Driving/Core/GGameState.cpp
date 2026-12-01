@@ -243,7 +243,7 @@ void AGGameState::HandleCollarActivate()
 		bIsCollarActivate = true;
 		StartBeepLoop();
 		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("COLLAR IS ACTIVATED"));
-		if (!GetWorldTimerManager().IsTimerActive(collarTimer))
+		if (HasAuthority() && !GetWorldTimerManager().IsTimerActive(collarTimer))
 		{
 			GetWorldTimerManager().SetTimer(collarTimer, [this]()
 				{
