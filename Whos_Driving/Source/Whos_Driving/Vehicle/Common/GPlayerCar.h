@@ -27,6 +27,9 @@ class UChildActorComponent;
 class UGArcadeVehicleComponent;
 class UGVehicleAudioComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCollarActivate);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCollarDisable);
+
 USTRUCT(BlueprintType)
 struct FGVehicleModuleState
 {
@@ -133,10 +136,17 @@ public:
 	void ApplyModuleStates();
 
 	UFUNCTION(Exec)
-	void ExecFlipCar();
-
-	UFUNCTION(Exec)
 	void ExecDamageModule(const FName& moduleId, float damage);
+
+	UFUNCTION()
+	void HandleCollarActivate();
+	UFUNCTION()
+	void HandleCollarDisable();
+
+	UPROPERTY(BlueprintAssignable)
+	FOnCollarActivate OnCollarActivate;
+	UPROPERTY(BlueprintAssignable)
+	FOnCollarDisable OnCollarDisable;
 public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Vehicle|Damage")
 	float currentCarHealth = 0;
@@ -272,6 +282,13 @@ protected:
 	bool bIsFlipped = false;
 	bool bIsRecoveringFromFlip = false;
 	FTimerHandle flipRecoveryTimer;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float collarSpeed = 40.0f;
+	bool bIsCollarActivate = false;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float collarTime = 5.0f;
+	FTimerHandle collarTimer;
 private:
 	float GetAmmoTrayExtension() const;
 
