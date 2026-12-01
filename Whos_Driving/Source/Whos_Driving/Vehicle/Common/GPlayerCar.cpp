@@ -1001,3 +1001,32 @@ float AGPlayerCar::TakeDamage(float damageAmount, const FDamageEvent& damageEven
 	ForceNetUpdate();
 	return applied;
 }
+
+
+float AGPlayerCar::GetCarSpeed() const
+{
+	
+
+	float SumCmS = 0.f;
+	int32 Count = 0;
+	UGVehicleMovementComponent* movementComponent = Cast<UGVehicleMovementComponent>(GetVehicleMovementComponent());
+	if (!movementComponent)
+	{
+		return 0.0f;
+	}
+	for (UChaosVehicleWheel* Wheel : movementComponent->Wheels)
+	{
+		if (!Wheel || !Wheel->bAffectedByEngine)   // driven wheels only
+		{
+			continue;
+		}
+
+		// Angular velocity (rad/s) * radius (cm) = linear speed (cm/s)
+		const float AngularVel = Wheel->GetWheelAngularVelocity();
+		SumCmS += FMath::Abs(AngularVel) * Wheel->GetWheelRadius();
+		++Count;
+	}
+
+	const float AvgCmS = Count > 0 ? SumCmS / Count : 0.f;
+	return AvgCmS * 0.036f;   // cm/s -> km/h
+}
