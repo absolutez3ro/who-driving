@@ -61,8 +61,8 @@ void AGGameState::BeginPlay()
 
 	if (carData)
 	{
-		collarSpeed = carData->CollarActivateSpeedKmh;
-		collarTime = carData->CollarTimeSeconds;
+		minSpeedThreshold = carData->CollarActivateSpeedKmh;
+		collarDetonationTime = carData->CollarTimeSeconds;
 		safeTime = carData->SafeTimeSeconds;
 	}
 
@@ -224,7 +224,7 @@ void AGGameState::HandleCollarActivate()
 			GetWorldTimerManager().SetTimer(collarTimer, [this]()
 				{
 					GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>()->CheckCollarExploded();
-				}, collarTime, false);
+				}, collarDetonationTime, false);
 		}
 	}
 }

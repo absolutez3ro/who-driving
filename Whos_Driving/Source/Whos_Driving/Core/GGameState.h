@@ -90,7 +90,7 @@ public:
 
 	float GetCollarSpeed() const
 	{
-		return collarSpeed;
+		return minSpeedThreshold;
 	}
 
 	bool IsCollarActivated() const
@@ -135,11 +135,12 @@ protected:
 	EGRaceFailureReason failureReason = EGRaceFailureReason::None;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
-	float collarSpeed = 40.0f;
+	float minSpeedThreshold = 40.0f;
 	bool bIsCollarActivate = false;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
-	float collarTime = 5.0f;
+	float collarDetonationTime = 5.0f;
 	FTimerHandle collarTimer;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
 	float safeTime = 5.0f;
 	bool bIsSafeTimeEnded = false;
 	FTimerHandle safeTimer;
