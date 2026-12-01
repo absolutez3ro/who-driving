@@ -57,6 +57,7 @@ void AGRaceFinish::OnOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* O
 
 	finishCollider->SetGenerateOverlapEvents(false);
 	gameState->StopRaceTimer();
+	gameState->SetFinish();
 	gameState->Multicast_OnPlayerFinish();
 }
 

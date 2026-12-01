@@ -87,6 +87,15 @@ void AGGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		audioManager->StopChaseMusic();
 	}
 	currentCheckpointIndex = 0;
+	if (GetWorldTimerManager().IsTimerActive(collarTimer))
+	{
+		GetWorldTimerManager().ClearTimer(collarTimer);
+	}
+	if (GetWorldTimerManager().IsTimerActive(safeTimer))
+	{
+		GetWorldTimerManager().ClearTimer(safeTimer);
+	}
+	bIsFinished = false;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -172,6 +181,12 @@ void AGGameState::StopRaceTimer()
 	BroadcastTimerUpdate();
 }
 
+void AGGameState::SetFinish()
+{
+	bIsFinished = true;
+	HandleCollarDisable();
+}
+
 bool AGGameState::IsTimerRunning() const
 {
 	return bTimerRunning;
@@ -216,6 +231,11 @@ void AGGameState::BroadcastTimerUpdate()
 
 void AGGameState::HandleCollarActivate()
 {
+	if (bIsFinished)
+	{
+		return;
+	}
+
 	if (!bIsCollarActivate)
 	{
 		bIsCollarActivate = true;

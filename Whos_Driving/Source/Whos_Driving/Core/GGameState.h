@@ -85,6 +85,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Race|Timer")
 	void StopRaceTimer();
 
+	UFUNCTION(BlueprintCallable)
+	void SetFinish();
+
 	UFUNCTION(BlueprintPure, Category = "Race|Timer")
 	bool IsTimerRunning() const;
 
@@ -136,6 +139,8 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race")
 	EGRaceFailureReason failureReason = EGRaceFailureReason::None;
+
+	bool bIsFinished = false;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
 	float minSpeedThreshold = 40.0f;
