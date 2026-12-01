@@ -4,6 +4,7 @@
 #include "GRaceCheckpoint.h"
 #include "Components/BoxComponent.h"
 #include "GPlayerCar.h"
+#include "GGameState.h"
 
 AGRaceCheckpoint::AGRaceCheckpoint()
 {
@@ -14,11 +15,21 @@ AGRaceCheckpoint::AGRaceCheckpoint()
 	GetCollisionComponent()->OnComponentBeginOverlap.AddDynamic(this, &AGRaceCheckpoint::OnComponentBeginOverlap);
 }
 
+void AGRaceCheckpoint::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
+	{
+		OnCheckpointAchieve.AddDynamic(gs, &AGGameState::HandleNewCheckpoint);
+	}
+}
+
 void AGRaceCheckpoint::OnComponentBeginOverlap(UPrimitiveComponent* OverlappingComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
 												int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	if (AGPlayerCar* car = Cast<AGPlayerCar>(OtherActor))
 	{
-		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, FString::Printf(TEXT("CHECKPOINT: %d"), checkpointIndex));
+		OnCheckpointAchieve.Broadcast(checkpointIndex);
 	}
 }

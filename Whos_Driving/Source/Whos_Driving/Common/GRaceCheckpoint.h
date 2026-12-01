@@ -6,6 +6,8 @@
 #include "Engine/TriggerBox.h"
 #include "GRaceCheckpoint.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCheckpointAchieve, int32, checkpointIndex);
+
 /**
  * 
  */
@@ -17,7 +19,11 @@ class WHOS_DRIVING_API AGRaceCheckpoint : public ATriggerBox
 public:
 	AGRaceCheckpoint();
 
+	UPROPERTY(BlueprintAssignable)
+	FOnCheckpointAchieve OnCheckpointAchieve;
+
 protected:
+	void BeginPlay() override;
 	UPROPERTY(EditInstanceOnly, BlueprintReadOnly)
 	int32 checkpointIndex = 0;
 	UFUNCTION()

@@ -86,6 +86,7 @@ void AGGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		audioManager->StopChaseMusic();
 	}
+	currentCheckpointIndex = 0;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -231,11 +232,31 @@ void AGGameState::HandleCollarActivate()
 
 void AGGameState::HandleCollarDisable()
 {
+	if (bIsInvalidDirection)
+	{
+		return;
+	}
+
 	GetWorldTimerManager().ClearTimer(collarTimer);
 	bIsCollarActivate = false;
 	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("COLLAR IS DISABLED"));
 }
 
+void AGGameState::HandleNewCheckpoint(int32 checkpointIndex)
+{
+	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, FString::Printf(TEXT("CHECKPOINT: %d"), checkpointIndex));
+	if (currentCheckpointIndex > checkpointIndex)
+	{
+		bIsInvalidDirection = true;
+		HandleCollarActivate();
+	}
+	else
+	{
+		bIsInvalidDirection = false;
+	}
+	currentCheckpointIndex = checkpointIndex;
+}
+ 
 FText AGGameState::GetRemainingTimeText() const
 {
 	const int32 totalSeconds = FMath::CeilToInt(remainingTime);

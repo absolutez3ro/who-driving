@@ -41,6 +41,9 @@ public:
 	UFUNCTION()
 	void HandleCollarDisable();
 
+	UFUNCTION()
+	void HandleNewCheckpoint(int32 checkpointIndex);
+
 	UFUNCTION(BlueprintCallable)
 	bool IsRaceFailed() const;
 	UFUNCTION(BlueprintCallable)
@@ -137,6 +140,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
 	float minSpeedThreshold = 40.0f;
 	bool bIsCollarActivate = false;
+	bool bIsInvalidDirection = false;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
 	float collarDetonationTime = 5.0f;
 	FTimerHandle collarTimer;
@@ -144,6 +148,8 @@ protected:
 	float safeTime = 5.0f;
 	bool bIsSafeTimeEnded = false;
 	FTimerHandle safeTimer;
+
+	int32 currentCheckpointIndex = 0;
 };
 
 	
