@@ -545,16 +545,17 @@ void AGPlayerCar::Tick(float deltaSeconds)
 		flipTimer = 0.0f;
 	}
 
+	const float speedKmh = GetSpeed();
 	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
 	{
-		const float speedKmh = GetSpeed();
-		const float collarSpeed = GetWorld()->GetGameState<AGGameState>()->GetCollarSpeed();
-		if (speedKmh < collarSpeed)
+		const float collarSpeed = gs->GetCollarSpeed();
+		const bool bIsSafeTimerEnded = gs->IsSafeTimerEnd();
+		if (speedKmh < collarSpeed && bIsSafeTimerEnded)
 		{
 			OnCollarActivate.Broadcast();
 		}
-		const bool bIsCollarActivate = GetWorld()->GetGameState<AGGameState>()->IsCollarActivated();
-		if (speedKmh >= collarSpeed && bIsCollarActivate)
+		const bool bIsCollarActivate = gs->IsCollarActivated();
+		if (speedKmh >= collarSpeed && bIsCollarActivate && bIsSafeTimerEnded)
 		{
 			OnCollarDisable.Broadcast();
 		}

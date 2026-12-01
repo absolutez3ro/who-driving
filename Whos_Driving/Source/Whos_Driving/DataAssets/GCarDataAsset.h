@@ -24,6 +24,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Collar", meta = (ClampMin = "0.0"))
 	float CollarTimeSeconds;
 
+	UPROPERTY(EditAnywhere, Category = "Collar", meta = (ClampMin = "0.0"))
+	float SafeTimeSeconds;
+
 	UPROPERTY(EditAnywhere, Category = "Acceleration | Upgrades", meta = (ToolTip = "base maximum engine torque"))
 	float baseTorque;
 

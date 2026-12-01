@@ -11,6 +11,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnResourcesInfoUpdate, int32, repai
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerFinish);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRaceFailed, EGRaceFailureReason, reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRaceFailedCleared);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSafeTimerEnd);
 class UGEconomicDataAsset;
 class UGCarDataAsset;
 
@@ -60,6 +61,9 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnRaceFailedCleared OnRaceFailedCleared;
 
+	UPROPERTY(BlueprintAssignable)
+	FOnSafeTimerEnd OnSafeTimerEnd;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race|Timer")
 	float remainingTime = 0.0f;
 
@@ -92,6 +96,11 @@ public:
 	bool IsCollarActivated() const
 	{
 		return bIsCollarActivate;
+	}
+
+	bool IsSafeTimerEnd() const
+	{
+		return bIsSafeTimeEnded;
 	}
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
@@ -131,6 +140,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
 	float collarTime = 5.0f;
 	FTimerHandle collarTimer;
+	float safeTime = 5.0f;
+	bool bIsSafeTimeEnded = false;
+	FTimerHandle safeTimer;
 };
 
 	

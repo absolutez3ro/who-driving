@@ -63,7 +63,15 @@ void AGGameState::BeginPlay()
 	{
 		collarSpeed = carData->CollarActivateSpeedKmh;
 		collarTime = carData->CollarTimeSeconds;
+		safeTime = carData->SafeTimeSeconds;
 	}
+
+	GetWorldTimerManager().SetTimer(safeTimer, [this]()
+		{
+			bIsSafeTimeEnded = true;
+			GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("SAFE TIMER END"));
+			OnSafeTimerEnd.Broadcast();
+		}, safeTime, false);
 
 	if (UGAudioManagerSubsystem* audioManager = GetGameInstance()->GetSubsystem<UGAudioManagerSubsystem>())
 	{
