@@ -95,6 +95,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Race|Timer")
 	FText GetRemainingTimeText() const;
 
+	UFUNCTION(BlueprintCallable, Category = "Race|Timer")
 	float GetCollarSpeed() const
 	{
 		return minSpeedThreshold;
@@ -156,7 +157,7 @@ protected:
 	UPROPERTY(Replicated)
 	bool bIsFinished = false;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
 	float minSpeedThreshold = 40.0f;
 	bool bIsCollarActivate = false;
 	bool bIsInvalidDirection = false;
