@@ -241,6 +241,7 @@ void AGGameState::HandleCollarActivate()
 	if (!bIsCollarActivate)
 	{
 		bIsCollarActivate = true;
+		StartBeepLoop();
 		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("COLLAR IS ACTIVATED"));
 		if (!GetWorldTimerManager().IsTimerActive(collarTimer))
 		{
@@ -252,6 +253,46 @@ void AGGameState::HandleCollarActivate()
 	}
 }
 
+void AGGameState::StartBeepLoop()
+{
+	if (!HasAuthority() || !beepSound)
+	{
+		return;
+	}
+
+	beepElapsed = 0.0f;
+	lastBeepInterval = 1.0f;
+	Multicast_PlayBeep();
+	GetWorldTimerManager().SetTimer(beepTimer, this, &AGGameState::OnBeepTick, 1.0f, false);
+}
+
+void AGGameState::OnBeepTick()
+{
+	if (!bIsCollarActivate)
+	{
+		GetWorldTimerManager().ClearTimer(beepTimer);
+		return;
+	}
+
+	beepElapsed += lastBeepInterval;
+	Multicast_PlayBeep();
+	float alpha = FMath::Clamp(beepElapsed / collarDetonationTime, 0.0f, 1.0f);
+	lastBeepInterval = FMath::Lerp(1.0f, 0.1f, alpha);
+	GetWorldTimerManager().SetTimer(beepTimer, this, &AGGameState::OnBeepTick, lastBeepInterval, false);
+}
+
+void AGGameState::StopBeepLoop()
+{
+	GetWorldTimerManager().ClearTimer(beepTimer);
+}
+
+void AGGameState::Multicast_PlayBeep_Implementation()
+{
+	if (beepSound)
+	{
+		UGameplayStatics::PlaySound2D(this, beepSound);
+	}
+}
 void AGGameState::HandleCollarDisable()
 {
 	if (bIsInvalidDirection)
@@ -261,6 +302,7 @@ void AGGameState::HandleCollarDisable()
 
 	GetWorldTimerManager().ClearTimer(collarTimer);
 	bIsCollarActivate = false;
+	StopBeepLoop();
 	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("COLLAR IS DISABLED"));
 }
 
