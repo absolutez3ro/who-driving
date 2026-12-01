@@ -11,8 +11,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnResourcesInfoUpdate, int32, repai
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerFinish);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRaceFailed, EGRaceFailureReason, reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRaceFailedCleared);
-
 class UGEconomicDataAsset;
+class UGCarDataAsset;
 
 UCLASS()
 class WHOS_DRIVING_API AGGameState : public AGameStateBase
@@ -34,6 +34,11 @@ public:
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnPlayerFinish();
+
+	UFUNCTION()
+	void HandleCollarActivate();
+	UFUNCTION()
+	void HandleCollarDisable();
 
 	UFUNCTION(BlueprintCallable)
 	bool IsRaceFailed() const;
@@ -79,6 +84,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Race|Timer")
 	FText GetRemainingTimeText() const;
 
+	float GetCollarSpeed() const
+	{
+		return collarSpeed;
+	}
+
+	bool IsCollarActivated() const
+	{
+		return bIsCollarActivate;
+	}
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEconomicDataAsset> levelsData;
 
@@ -89,6 +104,11 @@ protected:
 
 	UFUNCTION()
 	void OnRep_RaceFailed();
+	void BroadcastTimerUpdate();
+protected:
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carData;
 
 	UPROPERTY(Replicated, BlueprintReadOnly)
 	int32 repairParts = 100;
@@ -105,5 +125,12 @@ protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race")
 	EGRaceFailureReason failureReason = EGRaceFailureReason::None;
 
-	void BroadcastTimerUpdate();
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float collarSpeed = 40.0f;
+	bool bIsCollarActivate = false;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float collarTime = 5.0f;
+	FTimerHandle collarTimer;
 };
+
+	

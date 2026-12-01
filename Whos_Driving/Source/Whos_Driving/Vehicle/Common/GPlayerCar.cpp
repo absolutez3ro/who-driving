@@ -38,6 +38,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Common/Whos_DrivingGameMode.h"
 #include "UObject/ConstructorHelpers.h"
+#include "GGameState.h"
 
 namespace
 {
@@ -511,8 +512,11 @@ void AGPlayerCar::BeginPlay()
 	}
 	GEngine->AddOnScreenDebugMessage(0, 5.0f, FColor::Red, FString::FromInt(currentCarHealth), true);
 
-	OnCollarActivate.AddDynamic(this, &AGPlayerCar::HandleCollarActivate);
-	OnCollarDisable.AddDynamic(this, &AGPlayerCar::HandleCollarDisable);
+	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
+	{
+		OnCollarActivate.AddDynamic(gs, &AGGameState::HandleCollarActivate);
+		OnCollarDisable.AddDynamic(gs, &AGGameState::HandleCollarDisable);
+	}
 }
 
 void AGPlayerCar::Tick(float deltaSeconds)
@@ -541,16 +545,20 @@ void AGPlayerCar::Tick(float deltaSeconds)
 		flipTimer = 0.0f;
 	}
 
-	float speedKmh = GetSpeed();
-	if (speedKmh < collarSpeed)
+	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
 	{
-		OnCollarActivate.Broadcast();
+		const float speedKmh = GetSpeed();
+		const float collarSpeed = GetWorld()->GetGameState<AGGameState>()->GetCollarSpeed();
+		if (speedKmh < collarSpeed)
+		{
+			OnCollarActivate.Broadcast();
+		}
+		const bool bIsCollarActivate = GetWorld()->GetGameState<AGGameState>()->IsCollarActivated();
+		if (speedKmh >= collarSpeed && bIsCollarActivate)
+		{
+			OnCollarDisable.Broadcast();
+		}
 	}
-	if (speedKmh >= collarSpeed && bIsCollarActivate)
-	{
-		OnCollarDisable.Broadcast();
-	}
-
 
 	if (!IsValid(ammoTray))
 	{
@@ -590,8 +598,6 @@ void AGPlayerCar::LoadCarData()
 {
 	baseCarHealth = carData->BaseCarHealth;
 	failureDamagePercent = carData->FailureDamagePercent;
-	collarSpeed = carData->CollarActivateSpeedKmh;
-	collarTime = carData->CollarTimeSeconds;
 	TArray<TObjectPtr<UGVehicleWheelModule>> wheels = moduleComponent->GetModulesOfType<UGVehicleWheelModule>();
 	for (auto& wheel : wheels)
 	{
@@ -946,29 +952,6 @@ void AGPlayerCar::ApplyFlipInput(float inputValue)
 void AGPlayerCar::ExecDamageModule(const FName& moduleId, float damage)
 {
 	DamageModule(moduleId, damage);
-}
-
-void AGPlayerCar::HandleCollarActivate()
-{
-	if (!bIsCollarActivate)
-	{
-		bIsCollarActivate = true;
-		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("COLLAR IS ACTIVATED"));
-		if (!GetWorldTimerManager().IsTimerActive(collarTimer))
-		{
-			GetWorldTimerManager().SetTimer(collarTimer, [this]()
-				{
-					GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>()->CheckCollarExploded();
-				}, collarTime, false); 
-		}
-	}
-}
-
-void AGPlayerCar::HandleCollarDisable()
-{
-	GetWorldTimerManager().ClearTimer(collarTimer);
-	bIsCollarActivate = false;
-	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("COLLAR IS DISABLED"));
 }
 
 void AGPlayerCar::InputSteeringReleased(const FInputActionValue& value)

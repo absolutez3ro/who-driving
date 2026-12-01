@@ -138,11 +138,6 @@ public:
 	UFUNCTION(Exec)
 	void ExecDamageModule(const FName& moduleId, float damage);
 
-	UFUNCTION()
-	void HandleCollarActivate();
-	UFUNCTION()
-	void HandleCollarDisable();
-
 	UPROPERTY(BlueprintAssignable)
 	FOnCollarActivate OnCollarActivate;
 	UPROPERTY(BlueprintAssignable)
@@ -282,13 +277,6 @@ protected:
 	bool bIsFlipped = false;
 	bool bIsRecoveringFromFlip = false;
 	FTimerHandle flipRecoveryTimer;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
-	float collarSpeed = 40.0f;
-	bool bIsCollarActivate = false;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
-	float collarTime = 5.0f;
-	FTimerHandle collarTimer;
 private:
 	float GetAmmoTrayExtension() const;
 

@@ -7,6 +7,7 @@
 #include "GEconomicDataAsset.h"
 #include "GameFramework/GameStateBase.h"
 #include "GAudioManagerSubsystem.h"
+#include "GCarDataAsset.h"
 
 AGGameState::AGGameState()
 {
@@ -57,6 +58,12 @@ void AGGameState::BeginPlay()
 			*CurrentLevelPath);
 	}
 	RaceFinished = false;
+
+	if (carData)
+	{
+		collarSpeed = carData->CollarActivateSpeedKmh;
+		collarTime = carData->CollarTimeSeconds;
+	}
 
 	if (UGAudioManagerSubsystem* audioManager = GetGameInstance()->GetSubsystem<UGAudioManagerSubsystem>())
 	{
@@ -196,6 +203,29 @@ void AGGameState::Tick(float deltaTime)
 void AGGameState::BroadcastTimerUpdate()
 {
 	ForceNetUpdate();
+}
+
+void AGGameState::HandleCollarActivate()
+{
+	if (!bIsCollarActivate)
+	{
+		bIsCollarActivate = true;
+		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("COLLAR IS ACTIVATED"));
+		if (!GetWorldTimerManager().IsTimerActive(collarTimer))
+		{
+			GetWorldTimerManager().SetTimer(collarTimer, [this]()
+				{
+					GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>()->CheckCollarExploded();
+				}, collarTime, false);
+		}
+	}
+}
+
+void AGGameState::HandleCollarDisable()
+{
+	GetWorldTimerManager().ClearTimer(collarTimer);
+	bIsCollarActivate = false;
+	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("COLLAR IS DISABLED"));
 }
 
 FText AGGameState::GetRemainingTimeText() const
