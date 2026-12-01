@@ -139,7 +139,7 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race")
 	EGRaceFailureReason failureReason = EGRaceFailureReason::None;
-
+	UPROPERTY(Replicated)
 	bool bIsFinished = false;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")

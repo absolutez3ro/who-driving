@@ -110,6 +110,7 @@ void AGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AGGameState, bHaveTime);
 	DOREPLIFETIME(AGGameState, bRaceFailed);
 	DOREPLIFETIME(AGGameState, failureReason);
+	DOREPLIFETIME(AGGameState, bIsFinished);
 }
 
 int32 AGGameState::GetRepairParts() const
@@ -184,6 +185,7 @@ void AGGameState::StopRaceTimer()
 void AGGameState::SetFinish()
 {
 	bIsFinished = true;
+	bIsInvalidDirection = false;
 	HandleCollarDisable();
 }
 
