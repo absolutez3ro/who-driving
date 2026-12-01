@@ -222,6 +222,12 @@ void AWhos_DrivingGameMode::CheckVehicleDestroyed()
 
 void AWhos_DrivingGameMode::CheckCollarExploded()
 {
+	AGGameState* gs = GetGameState<AGGameState>();
+	if (!gs || !gs->IsCollarActivated())
+	{
+		return;
+	}
+
 	ReportFailure(EGRaceFailureReason::CollarExploded);
 	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("RACE FAILED BECAUSE COLLARS IS EXPLODED"));
 }

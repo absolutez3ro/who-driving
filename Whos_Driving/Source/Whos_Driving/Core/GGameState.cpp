@@ -247,7 +247,10 @@ void AGGameState::HandleCollarActivate()
 		{
 			GetWorldTimerManager().SetTimer(collarTimer, [this]()
 				{
-					GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>()->CheckCollarExploded();
+					if (AWhos_DrivingGameMode* gm = GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>())
+					{
+						gm->CheckCollarExploded();
+					}
 				}, collarDetonationTime, false);
 		}
 	}
