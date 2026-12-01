@@ -60,7 +60,7 @@ public:
 
 	/** Returns the mesh a weapon should hang on: a visible mesh retargeted from the animated one if it has the socket */
 	USkeletalMeshComponent* GetWeaponAttachMesh(bool bFirstPerson, FName socket) const;
-
+	void SetSensetivity(float newSesetivity);
 protected:
 	void PreInitializeComponents() override;
 

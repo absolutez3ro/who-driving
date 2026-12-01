@@ -85,6 +85,8 @@ class WHOS_DRIVING_API AGPlayerCar : public AWheeledVehiclePawn
 	GENERATED_BODY()
 	
 public:
+	UFUNCTION(BlueprintPure)
+	float GetCarSpeed() const;
 	AGPlayerCar(const FObjectInitializer& objectInitializer);
 	void SubscribeOnDelegates();
 	float TakeDamage(float damageAmount, const FDamageEvent& damageEvent, AController* eventInstigator, AActor* damageCauser) override;

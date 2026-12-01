@@ -215,7 +215,7 @@ void AGPlayerController::TryToCallSkillcheck()
 	float goodZoneWidth = skillCheckData->BaseGoodZoneWidth + (skillCheckData->MaxHealthBonusWidth * healthAlpha);
 	CallSkillcheck(cycleCount, goodZoneWidth);
 }
-
+   
 void AGPlayerController::LookInput(const FInputActionValue& value)
 {
 	AWhos_DrivingCharacter* character = seatedVehicle ? driverCharacter.Get() : Cast<AWhos_DrivingCharacter>(GetPawn());
@@ -1137,4 +1137,15 @@ void AGPlayerController::LeaveRace_Implementation()
 	{
 		GI->LeaveSession();
 	}
+}
+
+
+AWhos_DrivingCharacter* AGPlayerController::GetChar()
+{
+	AWhos_DrivingCharacter* character = seatedVehicle ? driverCharacter.Get() : Cast<AWhos_DrivingCharacter>(GetPawn());
+	if (character)
+	{
+		return character;
+	}
+	return nullptr;
 }

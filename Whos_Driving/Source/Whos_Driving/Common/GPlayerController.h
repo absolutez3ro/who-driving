@@ -49,6 +49,7 @@ class WHOS_DRIVING_API AGPlayerController : public APlayerController
 
 public:
 	AGPlayerController();
+	AWhos_DrivingCharacter* GetChar();
 	void SetDriverCharacter(AWhos_DrivingCharacter* newDriver);
 	UFUNCTION(BlueprintPure, Category = "Vehicle|Seats")
 	AWhos_DrivingCharacter* GetDriverCharacter() const;

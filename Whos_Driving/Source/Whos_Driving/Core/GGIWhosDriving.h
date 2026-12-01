@@ -4,6 +4,8 @@
 
 
 #include "CoreMinimal.h"
+#include "Saving/GSaveFileManager.h"
+#include "GAudioManagerSubsystem.h"
 #include "GSharedData.h"
 #include "Engine/GameInstance.h"
 #include "OnlineSubsystem.h"
@@ -20,7 +22,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInvitationAccepted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMoneyChanged, int32, moneyCount);
 
 class UGEconomicDataAsset;
-class IInputProcessor;
 struct FGVehicleModuleState;
 class USoundMix;
 class USoundClass;
@@ -90,6 +91,9 @@ public:
 	int32 GetMoneyFromRepairParts() const;
 	int32 GetMoneyFromTime() const;
 
+	UFUNCTION(BlueprintCallable)
+	FString GetSteamNickname() const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEconomicDataAsset> economicData;
 	void FetchCarData();
@@ -98,6 +102,9 @@ public:
 	FCharacterUpgradeData characterUpgradeData;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Economic")
 	int32 moneyStored = 0;
+	UFUNCTION(BlueprintPure)
+	UGSaveFileManager* GetSaveManager() const;
+	UGAudioManagerSubsystem* GetAudioManager() const;
 protected:
 	void SaveCarData(TArray<FGVehicleModuleState>& moduleStates, float currentHealth, float baseHealth);
 	FCarData carData;
@@ -150,8 +157,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Leave")
 	TSoftObjectPtr<UWorld> mainMenuLevel;
 private:
+	bool currentlyLeavingSession = false;
+	bool IsSteamClientRunning() const;
 	bool useSteam=true;
-	TSharedPtr<IInputProcessor> returnToMenuInput;
 	void ConfigureGameNetDriver();
 	//destroy func needs to know if player destroy while joining by invitation or on his own
 	bool currentlyJoining = false;
@@ -163,6 +171,7 @@ private:
 	void OnCreateSessionComplete(FName sessionName, bool bWasSuccessful);
 	void OnDestroySessionComplete(FName sessionName, bool bWasSuccessful);
 	void OnDestroySessionBeforJoiningComplete(FName sessionName, bool bWasSuccessful);
+	void OnDestroySessionWhileLeavingComplete(FName sessionName, bool bWasSuccessful);
 	void OnFindSessionsComplete(bool bWasSuccessful);
 	void OnFindSteamSessionsComplete(bool bWasSuccessful);
 	bool JoinSession(const FOnlineSessionSearchResult& sessionToJoin);

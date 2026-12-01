@@ -1,0 +1,155 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "Saving/GSaveFileManager.h"
+#include "GGIWhosDriving.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/GameUserSettings.h"
+
+void UGSaveFileManager::LoadGameSettingsData()
+{
+	if (UGameplayStatics::DoesSaveGameExist(gameSettingsSlot, 0))
+	{
+
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT(" gameSettings Exists"));
+		}
+		gameSettings = Cast<UGSaveGameSettings>(UGameplayStatics::LoadGameFromSlot(gameSettingsSlot, 0));
+	}
+	else
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("gameSettings doesn't exists"));
+		}
+		// hell if i know why does it need a cast
+		gameSettings = Cast<UGSaveGameSettings>(UGameplayStatics::CreateSaveGameObject(UGSaveGameSettings::StaticClass()));
+	}
+	ApplySaveSettingsData();
+}
+
+void UGSaveFileManager::SaveGameSettingsData()
+{
+	UGameplayStatics::SaveGameToSlot(gameSettings, gameSettingsSlot, 0);
+}
+
+void UGSaveFileManager::ApplySaveSettingsData()
+{
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Applying change"));
+	}
+	UGameUserSettings* settings = UGameUserSettings::GetGameUserSettings();
+	settings->SetFullscreenMode(gameSettings->fullScreen);
+	switch (gameSettings->fullScreen)
+	{
+	case EWindowMode::Fullscreen:
+		settings->SetScreenResolution(gameSettings->fullScreenResolution);
+		break;
+
+	case EWindowMode::Windowed:
+		settings->SetScreenResolution(gameSettings->windowedResolution);
+		break;
+	case EWindowMode::WindowedFullscreen:
+		break;
+	}
+	settings->ApplySettings(false);
+	SaveGameSettingsData();
+}
+
+
+void UGSaveFileManager::Initialize(FSubsystemCollectionBase& Collection)
+{
+	LoadGameSettingsData();
+}
+
+void UGSaveFileManager::SetFullScreen(TEnumAsByte<EWindowMode::Type> newMode)
+{
+	gameSettings->fullScreen = newMode;
+	ApplySaveSettingsData();
+}
+
+
+TArray<FIntPoint> UGSaveFileManager::GetResolutions()
+{
+	TArray<FIntPoint> Resolutions;
+	switch(gameSettings->fullScreen)
+	{
+	case EWindowMode::Fullscreen:
+		UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
+		break;
+
+	case EWindowMode::Windowed:
+		UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
+		break;
+	case EWindowMode::WindowedFullscreen:
+		break;
+	}
+	return Resolutions;
+}
+
+void UGSaveFileManager::SetResolution(FIntPoint newRes)
+{
+	switch (gameSettings->fullScreen)
+	{
+	case EWindowMode::Fullscreen:
+		gameSettings->fullScreenResolution= newRes;
+		break;
+
+	case EWindowMode::Windowed:
+		gameSettings->windowedResolution = newRes;
+		break;
+	case EWindowMode::WindowedFullscreen:
+		break;
+	}
+	ApplySaveSettingsData();
+}
+void UGSaveFileManager::SetSensetivity(float newSensetivity)
+{
+	gameSettings->sensetivity = newSensetivity;
+	UGameInstance* GI = GetGameInstance();
+	if (GI)
+	{
+		AGPlayerController* PC = Cast<AGPlayerController>(GI->GetFirstLocalPlayerController());
+		if (PC)
+		{
+			AWhos_DrivingCharacter* character = PC->GetChar();
+			character->SetSensetivity(gameSettings->sensetivity);
+		}
+	}
+	SaveGameSettingsData();
+}
+
+void UGSaveFileManager::SetMasterVolume(float newMasterVolume)
+{
+	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
+	if (GI)
+	{
+		gameSettings->masterVolume = newMasterVolume;
+		GI->GetAudioManager()->SetMasterVolume(newMasterVolume);
+	}
+	SaveGameSettingsData();
+}
+
+void UGSaveFileManager::SetMusicVolume(float newMusicVolume)
+{
+	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
+	if (GI)
+	{
+		gameSettings->masterVolume = newMusicVolume;
+		GI->GetAudioManager()->SetMusicVolume(newMusicVolume);
+	}
+	SaveGameSettingsData();
+}
+void UGSaveFileManager::SetSFXVolume(float newSFXVolume)
+{
+	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
+	if (GI)
+	{
+		gameSettings->masterVolume = newSFXVolume;
+		GI->GetAudioManager()->SetSFXVolume(newSFXVolume);
+	}
+	SaveGameSettingsData();
+}
