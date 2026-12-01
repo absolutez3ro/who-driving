@@ -18,8 +18,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "General Values", meta = (ToolTip = "Base car health. This is not the total car health!"))
 	float BaseCarHealth;
 
+	UPROPERTY(EditAnywhere, Category = "Collar", meta = (ClampMin = "1.0"))
+	float CollarActivateSpeedKmh;
 
+	UPROPERTY(EditAnywhere, Category = "Collar", meta = (ClampMin = "0.0"))
+	float CollarTimeSeconds;
 
+	UPROPERTY(EditAnywhere, Category = "Collar", meta = (ClampMin = "0.0"))
+	float SafeTimeSeconds;
 
 	UPROPERTY(EditAnywhere, Category = "Acceleration | Upgrades", meta = (ToolTip = "base maximum engine torque"))
 	float baseTorque;
@@ -56,10 +62,6 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "max speed | Upgrades", meta = (ToolTip = "maximum level of acceleration (affects max rpm)"))
 	int32 maxMaxSpeedLevel;
-
-
-
-
 
 	UPROPERTY(EditAnywhere, Category = "Modules|Wheels")
 	float WheelBaseMaxHealth;

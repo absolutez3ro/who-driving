@@ -15,7 +15,8 @@ enum class EGRaceFailureReason : uint8
 {
 	None,
 	VehicleDestroyed,
-	AllPlayersKnockedOut
+	AllPlayersKnockedOut,
+	CollarExploded
 };
 
 /**
@@ -42,6 +43,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Race")
 	void CheckVehicleDestroyed();
+
+	UFUNCTION(BlueprintCallable, Category = "Race")
+	void CheckCollarExploded();
 
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Car")

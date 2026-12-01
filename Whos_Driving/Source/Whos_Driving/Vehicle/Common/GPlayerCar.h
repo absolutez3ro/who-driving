@@ -27,6 +27,9 @@ class UChildActorComponent;
 class UGArcadeVehicleComponent;
 class UGVehicleAudioComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCollarActivate);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCollarDisable);
+
 USTRUCT(BlueprintType)
 struct FGVehicleModuleState
 {
@@ -135,10 +138,12 @@ public:
 	void ApplyModuleStates();
 
 	UFUNCTION(Exec)
-	void ExecFlipCar();
-
-	UFUNCTION(Exec)
 	void ExecDamageModule(const FName& moduleId, float damage);
+
+	UPROPERTY(BlueprintAssignable)
+	FOnCollarActivate OnCollarActivate;
+	UPROPERTY(BlueprintAssignable)
+	FOnCollarDisable OnCollarDisable;
 public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Vehicle|Damage")
 	float currentCarHealth = 0;

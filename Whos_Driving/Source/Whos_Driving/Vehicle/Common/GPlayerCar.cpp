@@ -38,6 +38,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Common/Whos_DrivingGameMode.h"
 #include "UObject/ConstructorHelpers.h"
+#include "GGameState.h"
 
 namespace
 {
@@ -510,6 +511,12 @@ void AGPlayerCar::BeginPlay()
 		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 5.0f, FColor::Blue, module->moduleId.ToString(), true);
 	}
 	GEngine->AddOnScreenDebugMessage(0, 5.0f, FColor::Red, FString::FromInt(currentCarHealth), true);
+
+	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
+	{
+		OnCollarActivate.AddDynamic(gs, &AGGameState::HandleCollarActivate);
+		OnCollarDisable.AddDynamic(gs, &AGGameState::HandleCollarDisable);
+	}
 }
 
 void AGPlayerCar::Tick(float deltaSeconds)
@@ -536,6 +543,22 @@ void AGPlayerCar::Tick(float deltaSeconds)
 	else
 	{
 		flipTimer = 0.0f;
+	}
+
+	const float speedKmh = GetSpeed();
+	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
+	{
+		const float collarSpeed = gs->GetCollarSpeed();
+		const bool bIsSafeTimerEnded = gs->IsSafeTimerEnd();
+		if (speedKmh < collarSpeed && bIsSafeTimerEnded)
+		{
+			OnCollarActivate.Broadcast();
+		}
+		const bool bIsCollarActivate = gs->IsCollarActivated();
+		if (speedKmh >= collarSpeed && bIsCollarActivate && bIsSafeTimerEnded)
+		{
+			OnCollarDisable.Broadcast();
+		}
 	}
 
 	if (!IsValid(ammoTray))
@@ -925,11 +948,6 @@ void AGPlayerCar::ApplyFlipInput(float inputValue)
 				}
 			}, flipRecoveryTime, false);
 	}
-}
-
-void AGPlayerCar::ExecFlipCar()
-{
-	SetActorRelativeRotation(FRotator(180.0f, 0.0f, 0.0f));
 }
 
 void AGPlayerCar::ExecDamageModule(const FName& moduleId, float damage)

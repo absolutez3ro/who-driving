@@ -11,8 +11,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnResourcesInfoUpdate, int32, repai
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerFinish);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRaceFailed, EGRaceFailureReason, reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRaceFailedCleared);
-
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSafeTimerEnd);
 class UGEconomicDataAsset;
+class UGCarDataAsset;
 
 UCLASS()
 class WHOS_DRIVING_API AGGameState : public AGameStateBase
@@ -35,6 +36,14 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnPlayerFinish();
 
+	UFUNCTION()
+	void HandleCollarActivate();
+	UFUNCTION()
+	void HandleCollarDisable();
+
+	UFUNCTION()
+	void HandleNewCheckpoint(int32 checkpointIndex);
+
 	UFUNCTION(BlueprintCallable)
 	bool IsRaceFailed() const;
 	UFUNCTION(BlueprintCallable)
@@ -55,6 +64,9 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnRaceFailedCleared OnRaceFailedCleared;
 
+	UPROPERTY(BlueprintAssignable)
+	FOnSafeTimerEnd OnSafeTimerEnd;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race|Timer")
 	float remainingTime = 0.0f;
 
@@ -73,11 +85,29 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Race|Timer")
 	void StopRaceTimer();
 
+	UFUNCTION(BlueprintCallable)
+	void SetFinish();
+
 	UFUNCTION(BlueprintPure, Category = "Race|Timer")
 	bool IsTimerRunning() const;
 
 	UFUNCTION(BlueprintPure, Category = "Race|Timer")
 	FText GetRemainingTimeText() const;
+
+	float GetCollarSpeed() const
+	{
+		return minSpeedThreshold;
+	}
+
+	bool IsCollarActivated() const
+	{
+		return bIsCollarActivate;
+	}
+
+	bool IsSafeTimerEnd() const
+	{
+		return bIsSafeTimeEnded;
+	}
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEconomicDataAsset> levelsData;
@@ -89,6 +119,11 @@ protected:
 
 	UFUNCTION()
 	void OnRep_RaceFailed();
+	void BroadcastTimerUpdate();
+protected:
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carData;
 
 	UPROPERTY(Replicated, BlueprintReadOnly)
 	int32 repairParts = 100;
@@ -104,6 +139,22 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race")
 	EGRaceFailureReason failureReason = EGRaceFailureReason::None;
+	UPROPERTY(Replicated)
+	bool bIsFinished = false;
 
-	void BroadcastTimerUpdate();
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float minSpeedThreshold = 40.0f;
+	bool bIsCollarActivate = false;
+	bool bIsInvalidDirection = false;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float collarDetonationTime = 5.0f;
+	FTimerHandle collarTimer;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collar")
+	float safeTime = 5.0f;
+	bool bIsSafeTimeEnded = false;
+	FTimerHandle safeTimer;
+
+	int32 currentCheckpointIndex = 0;
 };
+
+	

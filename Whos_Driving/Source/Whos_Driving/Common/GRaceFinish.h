@@ -6,8 +6,6 @@
 #include "GameFramework/Actor.h"
 #include "GRaceFinish.generated.h"
 
-
-
 class UBoxComponent;
 
 UCLASS()

@@ -7,6 +7,7 @@
 #include "GEconomicDataAsset.h"
 #include "GameFramework/GameStateBase.h"
 #include "GAudioManagerSubsystem.h"
+#include "GCarDataAsset.h"
 
 AGGameState::AGGameState()
 {
@@ -58,6 +59,20 @@ void AGGameState::BeginPlay()
 	}
 	RaceFinished = false;
 
+	if (carData)
+	{
+		minSpeedThreshold = carData->CollarActivateSpeedKmh;
+		collarDetonationTime = carData->CollarTimeSeconds;
+		safeTime = carData->SafeTimeSeconds;
+	}
+
+	GetWorldTimerManager().SetTimer(safeTimer, [this]()
+		{
+			bIsSafeTimeEnded = true;
+			GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("SAFE TIMER END"));
+			OnSafeTimerEnd.Broadcast();
+		}, safeTime, false);
+
 	if (UGAudioManagerSubsystem* audioManager = GetGameInstance()->GetSubsystem<UGAudioManagerSubsystem>())
 	{
 		audioManager->PlayChaseMusic();
@@ -71,6 +86,16 @@ void AGGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		audioManager->StopChaseMusic();
 	}
+	currentCheckpointIndex = 0;
+	if (GetWorldTimerManager().IsTimerActive(collarTimer))
+	{
+		GetWorldTimerManager().ClearTimer(collarTimer);
+	}
+	if (GetWorldTimerManager().IsTimerActive(safeTimer))
+	{
+		GetWorldTimerManager().ClearTimer(safeTimer);
+	}
+	bIsFinished = false;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -85,6 +110,7 @@ void AGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AGGameState, bHaveTime);
 	DOREPLIFETIME(AGGameState, bRaceFailed);
 	DOREPLIFETIME(AGGameState, failureReason);
+	DOREPLIFETIME(AGGameState, bIsFinished);
 }
 
 int32 AGGameState::GetRepairParts() const
@@ -156,6 +182,13 @@ void AGGameState::StopRaceTimer()
 	BroadcastTimerUpdate();
 }
 
+void AGGameState::SetFinish()
+{
+	bIsFinished = true;
+	bIsInvalidDirection = false;
+	HandleCollarDisable();
+}
+
 bool AGGameState::IsTimerRunning() const
 {
 	return bTimerRunning;
@@ -198,6 +231,54 @@ void AGGameState::BroadcastTimerUpdate()
 	ForceNetUpdate();
 }
 
+void AGGameState::HandleCollarActivate()
+{
+	if (bIsFinished)
+	{
+		return;
+	}
+
+	if (!bIsCollarActivate)
+	{
+		bIsCollarActivate = true;
+		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("COLLAR IS ACTIVATED"));
+		if (!GetWorldTimerManager().IsTimerActive(collarTimer))
+		{
+			GetWorldTimerManager().SetTimer(collarTimer, [this]()
+				{
+					GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>()->CheckCollarExploded();
+				}, collarDetonationTime, false);
+		}
+	}
+}
+
+void AGGameState::HandleCollarDisable()
+{
+	if (bIsInvalidDirection)
+	{
+		return;
+	}
+
+	GetWorldTimerManager().ClearTimer(collarTimer);
+	bIsCollarActivate = false;
+	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("COLLAR IS DISABLED"));
+}
+
+void AGGameState::HandleNewCheckpoint(int32 checkpointIndex)
+{
+	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, FString::Printf(TEXT("CHECKPOINT: %d"), checkpointIndex));
+	if (currentCheckpointIndex > checkpointIndex)
+	{
+		bIsInvalidDirection = true;
+		HandleCollarActivate();
+	}
+	else
+	{
+		bIsInvalidDirection = false;
+	}
+	currentCheckpointIndex = checkpointIndex;
+}
+ 
 FText AGGameState::GetRemainingTimeText() const
 {
 	const int32 totalSeconds = FMath::CeilToInt(remainingTime);

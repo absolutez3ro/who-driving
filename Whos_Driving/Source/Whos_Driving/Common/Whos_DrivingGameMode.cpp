@@ -220,6 +220,12 @@ void AWhos_DrivingGameMode::CheckVehicleDestroyed()
 	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("RACE FAILED BECAUSE VEHICLE IS DESTROYED"));
 }
 
+void AWhos_DrivingGameMode::CheckCollarExploded()
+{
+	ReportFailure(EGRaceFailureReason::CollarExploded);
+	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("RACE FAILED BECAUSE COLLARS IS EXPLODED"));
+}
+
 void AWhos_DrivingGameMode::Logout(AController* exitingController)
 {
 	if (AGPlayerController* pc = Cast<AGPlayerController>(exitingController))
