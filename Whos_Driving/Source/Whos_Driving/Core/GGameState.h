@@ -14,6 +14,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRaceFailedCleared);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSafeTimerEnd);
 class UGEconomicDataAsset;
 class UGCarDataAsset;
+class USoundBase;
 
 UCLASS()
 class WHOS_DRIVING_API AGGameState : public AGameStateBase
@@ -124,6 +125,19 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UGCarDataAsset> carData;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<USoundBase> beepSound;
+	FTimerHandle beepTimer;
+	float beepElapsed = 0.0f;
+	float lastBeepInterval = 1.0f;
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayBeep();
+
+	void StartBeepLoop();
+	void StopBeepLoop();
+	void OnBeepTick();
 
 	UPROPERTY(Replicated, BlueprintReadOnly)
 	int32 repairParts = 100;
