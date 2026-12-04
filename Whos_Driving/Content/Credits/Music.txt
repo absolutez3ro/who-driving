@@ -1,0 +1,46 @@
+Музыка Who’s Driving
+
+Все пять оригиналов опубликованы авторами под CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Погоня
+Super Wreck Roadway — Umplix
+/Game/Audio/Music/SW_Chase_SuperWreckRoadway
+https://opengameart.org/content/super-wreck-roadway
+Авторская версия для зацикливания, 2:14.405. Стык сглажен, уровень −17 LUFS.
+
+Главное меню и гараж
+Post-Apocalyptic Afternoon — MintoDog
+/Game/Audio/Music/SW_Garage_PostApocalypticAfternoon
+https://opengameart.org/content/post-apocalyptic-morning-afternoon-and-night
+Авторская версия для зацикливания, 2:15.529. Стык сглажен, уровень −22 LUFS.
+
+Автомобильное радио
+Hot Roadway [Remake] — MintoDog
+/Game/Audio/Radio/Tracks/Instrumental/SW_Radio_01_HotRoadway
+https://opengameart.org/content/hot-roadway-remake
+2:00.000
+
+Megasong — Emma_MA
+/Game/Audio/Radio/Tracks/Instrumental/SW_Radio_02_Megasong
+https://opengameart.org/content/megasong
+3:42.520
+
+Achilles — Zane Little Music
+/Game/Audio/Radio/Tracks/Instrumental/SW_Radio_03_Achilles
+https://opengameart.org/content/achilles
+2:41.300
+
+Для подключения
+
+Обе фоновые темы можно воспроизводить напрямую как Sound Wave. В них включён
+Looping по всей длине, а переходы между игровыми состояниями задаёт музыкальная
+логика. Для музыки меню, гаража и погони подходит воспроизведение в 2D.
+
+Радиотреки выровнены до −17 LUFS с fade-in 0,30 с и fade-out 1,15 с.
+Looping выключен, чтобы радио переходило к следующему треку по его длительности.
+VehicleRadio ищет треки рекурсивно в /Game/Audio/Radio/Tracks, поэтому добавит
+эти три файла в текущий плейлист. Чтобы выбрать только их, укажите
+/Game/Audio/Radio/Tracks/Instrumental в Track Directory компонента VehicleRadio.
+
+Формат импорта всех пяти файлов — WAV PCM, 48 кГц, 16 бит, стерео.
