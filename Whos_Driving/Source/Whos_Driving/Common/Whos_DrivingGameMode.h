@@ -55,9 +55,9 @@ public:
 	void OnLevelEnd();
 	UFUNCTION()
 	void OnRaceFinished(bool lastLevel);
+	void RestartCurrentLevel();
 protected:
 	void Logout(AController* exitingController) override;
-	void RestartCurrentLevel();
 
 private:
 	void SpawnCar();

@@ -182,7 +182,7 @@ void AWhos_DrivingGameMode::ReportFailure(EGRaceFailureReason reason)
 	AGGameState* gameState = GetGameState<AGGameState>();
 	gameState->SetRaceFailed(reason);
 	FTimerHandle restartTimer;
-	GetWorld()->GetTimerManager().SetTimer(restartTimer, this, &AWhos_DrivingGameMode::RestartCurrentLevel, 3.0f, false);
+	//GetWorld()->GetTimerManager().SetTimer(restartTimer, this, &AWhos_DrivingGameMode::RestartCurrentLevel, 3.0f, false);
 }
 
 void AWhos_DrivingGameMode::CheckAllPlayersKnockedOut()

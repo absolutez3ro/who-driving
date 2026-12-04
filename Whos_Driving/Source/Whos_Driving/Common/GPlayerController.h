@@ -93,6 +93,10 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RPC's")
 	void RequestLevelEnd();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RPC's")
+	void RequestLevelReset();
+
 	UFUNCTION()
 	void CompleteRevive();
 

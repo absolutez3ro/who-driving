@@ -360,6 +360,7 @@ void AGGameState::OnRep_RaceFailed()
 	if (bRaceFailed)
 	{
 		OnRaceFailed.Broadcast(failureReason);
+		RaceFinished = true;
 	}
 }
 

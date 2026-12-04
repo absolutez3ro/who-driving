@@ -1077,6 +1077,14 @@ void AGPlayerController::RequestLevelEnd_Implementation()
 	}
 }
 
+void AGPlayerController::RequestLevelReset_Implementation()
+{
+	if (AWhos_DrivingGameMode* gm = GetWorld()->GetAuthGameMode<AWhos_DrivingGameMode>())
+	{
+		gm->RestartCurrentLevel();
+	}
+}
+
 
 void AGPlayerController::ShowPauseMenu()
 {
