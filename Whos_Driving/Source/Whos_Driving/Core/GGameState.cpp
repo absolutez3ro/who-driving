@@ -111,6 +111,7 @@ void AGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AGGameState, bRaceFailed);
 	DOREPLIFETIME(AGGameState, failureReason);
 	DOREPLIFETIME(AGGameState, bIsFinished);
+	DOREPLIFETIME(AGGameState, minSpeedThreshold);
 }
 
 int32 AGGameState::GetRepairParts() const
