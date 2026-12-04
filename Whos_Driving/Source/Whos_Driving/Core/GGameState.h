@@ -8,7 +8,7 @@
 #include "GGameState.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnResourcesInfoUpdate, int32, repairParts);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerFinish);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerFinish, bool, lastLevel);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRaceFailed, EGRaceFailureReason, reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRaceFailedCleared);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSafeTimerEnd);
@@ -22,6 +22,8 @@ class WHOS_DRIVING_API AGGameState : public AGameStateBase
 	GENERATED_BODY()
 	
 public:
+	UPROPERTY(EditDefaultsOnly, Category = "Progress")
+	TSoftObjectPtr<UWorld> lastLevel;
 	UPROPERTY(Replicated)
 	bool RaceFinished = false;
 	AGGameState();

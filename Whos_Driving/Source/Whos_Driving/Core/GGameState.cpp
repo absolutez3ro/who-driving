@@ -133,10 +133,19 @@ void AGGameState::HandleEnemyDeath(int32 scrapPrice)
 
 void AGGameState::Multicast_OnPlayerFinish_Implementation()
 {
-	UGGIWhosDriving* gameInstance = GetGameInstance<UGGIWhosDriving>();
-	gameInstance->CalculateMoneyOnFinish();
 	RaceFinished = true;
-	OnPlayerFinish.Broadcast();
+	const FString CurrentPackage = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
+	GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("names: %s, %s"), *CurrentPackage, *lastLevel.GetLongPackageName()));
+	if (CurrentPackage != lastLevel.GetLongPackageName())
+	{
+		UGGIWhosDriving* gameInstance = GetGameInstance<UGGIWhosDriving>();
+		gameInstance->CalculateMoneyOnFinish();
+		OnPlayerFinish.Broadcast(false);
+	}else
+	{
+		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("COLLAR IS ACTIVATED"));
+		OnPlayerFinish.Broadcast(true);
+	}
 }
 
 void AGGameState::PlusRepairParts(int32 amount)

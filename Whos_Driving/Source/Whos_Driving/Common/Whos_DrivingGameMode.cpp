@@ -75,7 +75,11 @@ void AWhos_DrivingGameMode::BeginPlay()
 	TObjectPtr<AGGameState> GS =GetGameState<AGGameState>();
 	if (GS)
 	{
-		GS->OnPlayerFinish.AddDynamic(this, &AWhos_DrivingGameMode::OnRaceFinished);
+		const FString CurrentPackage = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
+		if (CurrentPackage != GS->lastLevel.GetLongPackageName())
+		{
+			GS->OnPlayerFinish.AddDynamic(this, &AWhos_DrivingGameMode::OnRaceFinished);
+		}
 	}
 	else
 	{
@@ -108,7 +112,7 @@ void AWhos_DrivingGameMode::HandleStartingNewPlayer_Implementation(APlayerContro
 	AGPlayerController* pc = Cast<AGPlayerController>(newPlayer);
 	RegisterParticipant(pc);
 }
-void AWhos_DrivingGameMode::OnRaceFinished()
+void AWhos_DrivingGameMode::OnRaceFinished(bool lastLevel)
 {
 	GetGameState<AGGameState>()->OnPlayerFinish.RemoveDynamic(this, &AWhos_DrivingGameMode::OnRaceFinished);
 	TObjectPtr<UGGIWhosDriving> gi = GetGameInstance<UGGIWhosDriving>();

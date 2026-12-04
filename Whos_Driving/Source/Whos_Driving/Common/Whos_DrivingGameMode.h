@@ -54,7 +54,7 @@ public:
 	TSoftObjectPtr<UWorld> shopLevel;
 	void OnLevelEnd();
 	UFUNCTION()
-	void OnRaceFinished();
+	void OnRaceFinished(bool lastLevel);
 protected:
 	void Logout(AController* exitingController) override;
 	void RestartCurrentLevel();
