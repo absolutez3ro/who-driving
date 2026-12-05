@@ -105,6 +105,15 @@ public:
 	UFUNCTION(BlueprintPure)
 	UGSaveFileManager* GetSaveManager() const;
 	UGAudioManagerSubsystem* GetAudioManager() const;
+
+	void SetFirstLaunchFlag(bool bFlag)
+	{
+		bIsFirstLaunch = bFlag;
+	}
+	bool GetFirstLauchFlag() const
+	{
+		return bIsFirstLaunch;
+	}
 protected:
 	void SaveCarData(TArray<FGVehicleModuleState>& moduleStates, float currentHealth, float baseHealth);
 	FCarData carData;
@@ -156,6 +165,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Leave")
 	TSoftObjectPtr<UWorld> mainMenuLevel;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	bool bIsFirstLaunch = true;
 private:
 	bool currentlyLeavingSession = false;
 	bool IsSteamClientRunning() const;
