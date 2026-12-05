@@ -114,6 +114,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEconomicDataAsset> levelsData;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bIsTutorial = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bUseRaceTimer = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bUseSafeTimer = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bCollarControlledByTutorial = false;
+
+	UFUNCTION(BlueprintCallable)
+	void ActivateTutorialCollar();
 protected:
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

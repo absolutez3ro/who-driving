@@ -26,6 +26,7 @@ struct FGVehicleModuleState;
 class USoundMix;
 class USoundClass;
 class USoundBase;
+class UGMonologueSubsystem;
 
 UENUM(BlueprintType)
 enum class ESessionType : uint8
@@ -104,7 +105,10 @@ public:
 	int32 moneyStored = 0;
 	UFUNCTION(BlueprintPure)
 	UGSaveFileManager* GetSaveManager() const;
+	UFUNCTION(BlueprintPure)
 	UGAudioManagerSubsystem* GetAudioManager() const;
+	UFUNCTION(BlueprintPure)
+	UGMonologueSubsystem* GetMonologueManager() const;
 
 	void SetFirstLaunchFlag(bool bFlag)
 	{

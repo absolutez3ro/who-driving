@@ -15,6 +15,7 @@
 #include "GVehicleModuleComponent.h"
 #include "Widgets/SViewport.h"
 #include "GAudioManagerSubsystem.h"
+#include "GMonologueSubsystem.h"
 
 
 
@@ -931,4 +932,9 @@ UGSaveFileManager* UGGIWhosDriving::GetSaveManager() const
 UGAudioManagerSubsystem* UGGIWhosDriving::GetAudioManager() const
 {
 	return GetSubsystem<UGAudioManagerSubsystem>();
+}
+
+UGMonologueSubsystem* UGGIWhosDriving::GetMonologueManager() const
+{
+	return GetSubsystem<UGMonologueSubsystem>();
 }

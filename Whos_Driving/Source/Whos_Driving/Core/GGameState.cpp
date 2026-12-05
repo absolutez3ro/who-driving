@@ -22,41 +22,37 @@ void AGGameState::BeginPlay()
 	{
 		UE_LOG(LogTemp, Error,
 		TEXT("GameState: World or EconomicData is nullptr"));
-		return;
 	}
-	FString CurrentLevelPath = GetWorld()->GetOutermost()->GetName();
-	CurrentLevelPath = UWorld::RemovePIEPrefix(CurrentLevelPath);
-	UE_LOG(LogTemp, Warning,TEXT("Current Level Path: %s"),*CurrentLevelPath);
-	bool bLevelFound = false;
-	for (const auto& LevelData : levelsData->LevelsTimers)
+	else
 	{
-		const FString DataAssetLevelPath =
-			LevelData.Key.ToSoftObjectPath().GetLongPackageName();
-
-		UE_LOG(LogTemp, Warning,
-			TEXT("Checking Level: %s"),
-			*DataAssetLevelPath);
-
-		if (DataAssetLevelPath == CurrentLevelPath)
+		FString CurrentLevelPath = GetWorld()->GetOutermost()->GetName();
+		CurrentLevelPath = UWorld::RemovePIEPrefix(CurrentLevelPath);
+		UE_LOG(LogTemp, Warning, TEXT("Current Level Path: %s"), *CurrentLevelPath);
+		bool bLevelFound = false;
+		for (const auto& LevelData : levelsData->LevelsTimers)
 		{
-			timeBonusThreshold = LevelData.Value;
-			bLevelFound = true;
+			const FString DataAssetLevelPath =
+				LevelData.Key.ToSoftObjectPath().GetLongPackageName();
 
 			UE_LOG(LogTemp, Warning,
-				TEXT("FOUND TIMER! Level: %s, Time: %.2f"),
-				*CurrentLevelPath,
-				timeBonusThreshold);
+				TEXT("Checking Level: %s"),
+				*DataAssetLevelPath);
 
-			break;
+			if (DataAssetLevelPath == CurrentLevelPath)
+			{
+				timeBonusThreshold = LevelData.Value;
+				bLevelFound = true;
+
+				UE_LOG(LogTemp, Warning,
+					TEXT("FOUND TIMER! Level: %s, Time: %.2f"),
+					*CurrentLevelPath,
+					timeBonusThreshold);
+
+				break;
+			}
 		}
 	}
 
-	if (!bLevelFound)
-	{
-		UE_LOG(LogTemp, Error,
-			TEXT("TIMER NOT FOUND for level: %s"),
-			*CurrentLevelPath);
-	}
 	RaceFinished = false;
 
 	if (carData)
@@ -156,7 +152,7 @@ void AGGameState::IncrementEnemiesKills()
 
 void AGGameState::StartRaceTimer()
 {
-	if (!HasAuthority())
+	if (!HasAuthority() || !bUseRaceTimer)
 	{
 		return;
 	}
@@ -199,7 +195,7 @@ void AGGameState::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
 
-	if (!HasAuthority() || !bTimerRunning)
+	if (!HasAuthority() || !bTimerRunning || !bUseRaceTimer)
 	{
 		return;
 	}
@@ -234,7 +230,7 @@ void AGGameState::BroadcastTimerUpdate()
 
 void AGGameState::HandleCollarActivate()
 {
-	if (bIsFinished)
+	if (bIsFinished || bCollarControlledByTutorial)
 	{
 		return;
 	}
@@ -312,7 +308,13 @@ void AGGameState::HandleCollarDisable()
 
 void AGGameState::HandleNewCheckpoint(int32 checkpointIndex)
 {
-	GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, FString::Printf(TEXT("CHECKPOINT: %d"), checkpointIndex));
+	if (bCollarControlledByTutorial)
+	{
+		currentCheckpointIndex = checkpointIndex;
+		bIsInvalidDirection = false;
+		return;
+	}
+
 	if (currentCheckpointIndex > checkpointIndex)
 	{
 		bIsInvalidDirection = true;
@@ -331,6 +333,18 @@ FText AGGameState::GetRemainingTimeText() const
 	const int32 minutes = totalSeconds / 60;
 	const int32 seconds = totalSeconds % 60;
 	return FText::FromString(FString::Printf(TEXT("%02d:%02d"), minutes, seconds));
+}
+
+void AGGameState::ActivateTutorialCollar()
+{
+	if (!bIsTutorial)
+	{
+		return;
+	}
+
+	bIsInvalidDirection = false;
+	bCollarControlledByTutorial = false;
+	HandleCollarActivate();
 }
 
 void AGGameState::SetRaceFailed(EGRaceFailureReason reason)
