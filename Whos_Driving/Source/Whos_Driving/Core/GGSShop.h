@@ -61,6 +61,9 @@ private:
 	int32 GetRepairCostFromDataAsset(FName moduleName);
 	int32 GetUpgradeCostFromDataAsset(EGModuleType type);
 public:
+
+	UPROPERTY(EditDefaultsOnly, Category = "Progress")
+	TSoftObjectPtr<UWorld> nextLevel;
 	UPROPERTY(BlueprintAssignable)
 	FOnCarSpawned OnCarSpawned;
 	UPROPERTY(BlueprintAssignable)

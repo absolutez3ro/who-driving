@@ -1,0 +1,152 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "AI/GEnemySpawner.h"
+
+
+
+// Called when the game starts or when spawned
+void AGEnemySpawner::BeginPlay()
+{
+	Super::BeginPlay();
+	if (spawnerData)
+	{
+		waves = spawnerData->waves;
+		spawnDistance = spawnerData->spawnDistance;
+	}
+	else
+	{
+		UE_LOG(LogTemp, Log, TEXT("NO SPAWNER DATA"));
+	}
+	if (commonCarData)
+	{
+		roadWidth = commonCarData->roadWidth;
+	}
+	else
+	{
+		UE_LOG(LogTemp, Log, TEXT("NO commonCar DATA"));
+	}
+	splineOwnerRef = Cast<AAGSplineActor>(UGameplayStatics::GetActorOfClass(GetWorld(), AAGSplineActor::StaticClass()));
+	if (splineOwnerRef)
+	{
+		UE_LOG(LogTemp, Log, TEXT("YES ROAD SPLINE ON MAP"));
+		splineComponent = splineOwnerRef->FindComponentByClass<USplineComponent>();
+		if (!splineComponent) {
+			UE_LOG(LogTemp, Error, TEXT("NO SPLINE FOUND IN ROAD SPLINE"));
+		}
+		else {
+			UE_LOG(LogTemp, Log, TEXT("SPLINE FOUND IN ROAD SPLINE"));
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("NO ROAD SPLINE ON MAP"));
+	}
+	GetPlayerCarRef();
+}
+
+void AGEnemySpawner::GetPlayerCarRef()
+{
+	AActor* foundCar = UGameplayStatics::GetActorOfClass(GetWorld(), AGPlayerCar::StaticClass());
+	AGPlayerCar* carReference = Cast<AGPlayerCar>(foundCar);
+
+	if (carReference)
+	{
+		playerCarRef = carReference;
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("Actor not found"));
+	}
+}
+
+FTransform AGEnemySpawner::FindTransformToSpawn(int32 ind, int32 total)
+{
+	const FTransform defaultSpawnTransform(
+		FRotator::ZeroRotator,          // identity rotation
+		FVector::ZeroVector,  // location
+		FVector::OneVector);
+	if (!playerCarRef) 
+	{
+		GetPlayerCarRef();
+	}
+	if (!playerCarRef)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red, FString::Printf(TEXT("NO Car ref IN ENEMY SPAWNER")));
+		return defaultSpawnTransform;
+	}
+	if (!splineComponent)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red, FString::Printf(TEXT("NO SPLINE IN ENEMY SPAWNER")));
+		return defaultSpawnTransform;
+	}
+
+
+	const FVector playerLoc = playerCarRef->GetActorLocation();
+	float playerDist = splineComponent->GetDistanceAlongSplineAtLocation(playerLoc, ESplineCoordinateSpace::World);
+	FVector behindPlayer = splineComponent->GetLocationAtDistanceAlongSpline(playerDist - spawnDistance, ESplineCoordinateSpace::World);
+	//GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, FString::Printf(TEXT("Behind player in %f, %f, %f"), behindPlayer.X, behindPlayer.Y, behindPlayer.Z));
+	//GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, FString::Printf(TEXT("playerDist - spawnDistance %f"), playerDist - spawnDistance));
+
+	// get dir and project onto X:Y plane
+	FVector splineDirBehindPlayer = splineComponent->GetDirectionAtDistanceAlongSpline(playerDist - spawnDistance, ESplineCoordinateSpace::World);
+	splineDirBehindPlayer = FVector::VectorPlaneProject(splineDirBehindPlayer, FVector::UpVector).GetSafeNormal();
+	const FVector rightBehindPlayer = FVector::CrossProduct(FVector::UpVector, splineDirBehindPlayer).GetSafeNormal();
+
+	// horizontal divergence
+
+	// 3 is aproximate width of a car i can't be f***** to put it in DA
+	float aproximateCarWidth = 3.0f;
+	ind = FMath::Min(ind, total);
+	float spawnAreaLength = (roadWidth * 2 - (total - 1) * aproximateCarWidth) / total;
+	float spawnAreaLeftPoint = -roadWidth + spawnAreaLength * ind;
+	float spawnAreaRightPoint = -roadWidth + spawnAreaLength * (ind+1)+ aproximateCarWidth*ind;
+	float divergence = FMath::FRandRange(spawnAreaLeftPoint, spawnAreaRightPoint);
+	FVector spawnPoint = behindPlayer + divergence * rightBehindPlayer;
+	FRotator Rot = FRotationMatrix::MakeFromXZ(splineDirBehindPlayer, FVector::UpVector).Rotator();
+
+	const FTransform spawnTransform(
+		Rot,          // identity rotation
+		spawnPoint,  // location
+		FVector::OneVector);
+	return spawnTransform;
+}
+
+void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
+{
+	int32 waveSize = 1;
+	if (waves.IsValidIndex(waveIndex))
+	{
+		waveSize = waves[waveIndex];
+	}
+	else
+	{
+		if (waves.Num() != 0)
+		{
+			waveSize = waves.Last();
+		}
+	}
+	for (int32 i =0; i< waveSize; i++)
+	{
+		SpawnEnemy(i, waveSize);
+	}
+}
+
+
+void AGEnemySpawner::SpawnEnemy(int32 ind, int32 total)
+{
+	if (total<1)
+	{
+		return;
+	}
+	const FTransform SpawnTransform = FindTransformToSpawn(ind, total);
+
+	FActorSpawnParameters Params;
+	Params.Name = TEXT("enemy spawner");
+	Params.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Requested;  // avoid a crash if "test" is taken
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	GetWorld()->SpawnActor<AActor>(enemyCarClass, SpawnTransform, Params);
+}
+

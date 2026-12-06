@@ -15,6 +15,20 @@ AGGameState::AGGameState()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 }
 
+void AGGameState::SpawnSpawner()
+{
+	const FTransform SpawnTransform(
+		FRotator::ZeroRotator,          // identity rotation
+		FVector::ZeroVector,  // location
+		FVector::OneVector);            // identity scale (1, 1, 1)
+
+	FActorSpawnParameters Params;
+	Params.Name = TEXT("enemy spawner");
+	Params.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Requested;  // avoid a crash if "test" is taken
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	enemySpawner = GetWorld()->SpawnActor<AGEnemySpawner>(spawnerClass, SpawnTransform, Params);
+}
 void AGGameState::BeginPlay()
 {
 	Super::BeginPlay();
@@ -24,6 +38,7 @@ void AGGameState::BeginPlay()
 		TEXT("GameState: World or EconomicData is nullptr"));
 		return;
 	}
+	SpawnSpawner();
 	FString CurrentLevelPath = GetWorld()->GetOutermost()->GetName();
 	CurrentLevelPath = UWorld::RemovePIEPrefix(CurrentLevelPath);
 	UE_LOG(LogTemp, Warning,TEXT("Current Level Path: %s"),*CurrentLevelPath);
@@ -125,7 +140,7 @@ int32 AGGameState::GetEnemyKills() const
 }
 
 
-void AGGameState::HandleEnemyDeath(int32 scrapPrice)
+void AGGameState::HandleEnemyDeath(int32 scrapPrice, int32 indexInWave)
 {
 	PlusRepairParts(scrapPrice);
 	IncrementEnemiesKills();
@@ -332,6 +347,16 @@ void AGGameState::HandleNewCheckpoint(int32 checkpointIndex)
 		bIsInvalidDirection = false;
 	}
 	currentCheckpointIndex = checkpointIndex;
+	if(!enemySpawner)
+	{
+		SpawnSpawner();
+	}
+	if (!enemySpawner)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, FString::Printf(TEXT("NO SPAWNER")));
+		return;
+	}
+	enemySpawner->SpawnWave_Implementation(checkpointIndex);
 }
  
 FText AGGameState::GetRemainingTimeText() const

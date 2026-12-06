@@ -30,9 +30,6 @@ public:
 	float stopDistance = 500.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
-	float roadWidth = 5.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
 	bool followPlayer = false;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
 	float playerSpeedThershhold = 10.0f;

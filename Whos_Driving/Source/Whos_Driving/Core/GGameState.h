@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "Whos_DrivingGameMode.h"
+#include "AI/GEnemySpawner.h"
 #include "GGameState.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnResourcesInfoUpdate, int32, repairParts);
@@ -22,6 +23,8 @@ class WHOS_DRIVING_API AGGameState : public AGameStateBase
 	GENERATED_BODY()
 	
 public:
+	UPROPERTY(EditAnywhere, Category = "Spawner")
+	TSubclassOf<AGEnemySpawner> spawnerClass;
 	UPROPERTY(EditDefaultsOnly, Category = "Progress")
 	TSoftObjectPtr<UWorld> lastLevel;
 	UPROPERTY(Replicated)
@@ -34,7 +37,7 @@ public:
 	void IncrementEnemiesKills();
 
 	UFUNCTION()
-	void HandleEnemyDeath(int32 scrapPrice);
+	void HandleEnemyDeath(int32 scrapPrice, int32 indexInWave);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnPlayerFinish();
@@ -117,6 +120,7 @@ public:
 	TObjectPtr<UGEconomicDataAsset> levelsData;
 
 protected:
+	void SpawnSpawner();
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	void Tick(float deltaTime) override;
@@ -125,6 +129,7 @@ protected:
 	void OnRep_RaceFailed();
 	void BroadcastTimerUpdate();
 protected:
+	TObjectPtr<AGEnemySpawner> enemySpawner;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UGCarDataAsset> carData;

@@ -6,6 +6,7 @@
 #include "Components/AudioComponent.h"
 #include "GGameState.h"
 #include "Sound/SoundBase.h"
+#include "GEnemyBaseDataAsset.h"
 #include "AIController.h"
 #include "GAIControllerCommonCar.generated.h"
 
@@ -32,6 +33,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGCommonEnemyDataAsset> commonCarData;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> commonData;
 
 	TObjectPtr<AAGSplineActor> splineOwnerRef;
 	TObjectPtr<USplineComponent> splineComponent;

@@ -12,7 +12,7 @@
  */
 class UGEnemyBaseDataAsset;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGOnDeath, int32, scrapPrice);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGOnDeath, int32, scrapPrice, int32, indexInWave);
 
 UCLASS()
 class WHOS_DRIVING_API AGNewCommoncar : public AWheeledVehiclePawn
@@ -48,10 +48,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEnemyBaseDataAsset> baseData;
-
+	void SetIndexInWave(int32 ind);
 protected:
 	void BeginPlay() override;
-
+	int32 indexInWave=-1;
 	float maxHp = 1;
 	int32 normalEnemyDropMin = 0;
 	int32 normalEnemyDropMax = 0;

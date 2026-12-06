@@ -447,6 +447,8 @@ void AGGSShop::OnLevelEnd()
 	}
 	if (UWorld* World = GetWorld())
 	{
-		World->ServerTravel(TEXT("/Game/Maps/CoastalRoute/Lvl_CoastalRoute?listen"));
+
+		const FString url = nextLevel.GetLongPackageName() + TEXT("?listen");
+		World->ServerTravel(url);
 	}
 }

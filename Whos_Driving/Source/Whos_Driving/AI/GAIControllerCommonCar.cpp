@@ -7,8 +7,8 @@
 #include "Engine/DamageEvents.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/SplineComponent.h"
-#include "ChaosVehicleMovementComponent.h"
 #include "AI/AGSplineActor.h"
+#include "ChaosVehicleMovementComponent.h"
 #include "CollisionQueryParams.h"
 #include "Common/Whos_DrivingCharacter.h"
 #include "Vehicle/Components/GVehicleCombatComponent.h"
@@ -44,7 +44,7 @@ void AGAIControllerCommonCar::BeginPlay()
 		steerInterpSpeed = commonCarData->steerInterpSpeed;
 		cornerSlowdown = commonCarData->cornerSlowdown;
 		stopDistance = commonCarData->stopDistance;
-		roadWidth = commonCarData->roadWidth;
+		roadWidth = commonData->roadWidth;
 		playerSpeedThershhold = commonCarData->playerSpeedThershhold;
 		allowedDistanceFromPlayer = commonCarData->allowedDistanceFromPlayer;
 		//combat

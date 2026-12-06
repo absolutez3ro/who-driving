@@ -88,6 +88,12 @@ void AGNewCommoncar::HandleDeath()
 	Destroy(true, false);
 }
 
+
+void AGNewCommoncar::SetIndexInWave(int32 ind)
+{
+	indexInWave = ind;
+}
+
 // Applies incoming damage on the server
 float AGNewCommoncar::TakeDamage(float damageAmount, FDamageEvent const& damageEvent, AController* eventInstigator, AActor* damageCauser)
 {
@@ -104,7 +110,7 @@ float AGNewCommoncar::TakeDamage(float damageAmount, FDamageEvent const& damageE
 		if (currentHp <= 0)
 		{
 			int32 scrapPrice = FMath::RandRange(normalEnemyDropMin, normalEnemyDropMax);
-			OnDeath.Broadcast(scrapPrice);
+			OnDeath.Broadcast(scrapPrice, indexInWave);
 			HandleDeath();
 		}
 	}
