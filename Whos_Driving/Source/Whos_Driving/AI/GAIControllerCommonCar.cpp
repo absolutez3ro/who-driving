@@ -12,6 +12,11 @@
 #include "CollisionQueryParams.h"
 #include "Common/Whos_DrivingCharacter.h"
 #include "Vehicle/Components/GVehicleCombatComponent.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarCarPursuit(
+	TEXT("wd.AI.Pursuit"), -1,
+	TEXT("-1: use enemy data asset, 0: legacy spline driver, 1: pursuit driver (server)."));
 
 void AGAIControllerCommonCar::BeginPlay()
 {
@@ -44,7 +49,10 @@ void AGAIControllerCommonCar::BeginPlay()
 		steerInterpSpeed = commonCarData->steerInterpSpeed;
 		cornerSlowdown = commonCarData->cornerSlowdown;
 		stopDistance = commonCarData->stopDistance;
-		roadWidth = commonData->roadWidth;
+		if (commonData)
+		{
+			roadWidth = commonData->roadWidth;
+		}
 		playerSpeedThershhold = commonCarData->playerSpeedThershhold;
 		allowedDistanceFromPlayer = commonCarData->allowedDistanceFromPlayer;
 		//combat
@@ -83,17 +91,8 @@ void AGAIControllerCommonCar::SetPlayerRef()
 {
 	AActor* foundCar = UGameplayStatics::GetActorOfClass(GetWorld(), AGPlayerCar::StaticClass());
 
-	// 3. Cast to your specific type
-	AGPlayerCar* carReference = Cast<AGPlayerCar>(foundCar);
-
-	if (carReference)
-	{
-		playerCarRef = carReference;
-	}
-	else
-	{
-		UE_LOG(LogTemp, Error, TEXT("Found Actor: %s"), *carReference->GetName());
-	}
+	playerCarRef = Cast<AGPlayerCar>(foundCar);
+	RetryTargetIn = 0.5f;
 
 	playerCharacters.Empty();
 	TArray<AActor*> foundPlayers;
@@ -110,8 +109,41 @@ void AGAIControllerCommonCar::SetPlayerRef()
 
 void AGAIControllerCommonCar::Tick(float deltaSeconds)
 {
-	DriveAlongSpline(deltaSeconds);
-	//Chase(deltaSeconds);
+	Super::Tick(deltaSeconds);
+	AWheeledVehiclePawn* Car = Cast<AWheeledVehiclePawn>(GetPawn());
+	if (!HasAuthority() || !Car || !Car->GetVehicleMovementComponent())
+	{
+		return;
+	}
+
+	if (!IsValid(playerCarRef) && (RetryTargetIn -= deltaSeconds) <= 0.f)
+	{
+		SetPlayerRef();
+	}
+
+	const AGGameState* State = GetWorld()->GetGameState<AGGameState>();
+	if (!IsValid(playerCarRef) || !IsValid(splineComponent) || splineComponent->GetSplineLength() < 1.f
+		|| (State && State->RaceFinished))
+	{
+		Pursuit = {};
+		UChaosVehicleMovementComponent* Movement = Car->GetVehicleMovementComponent();
+		Movement->SetThrottleInput(0.f);
+		Movement->SetBrakeInput(0.f);
+		Movement->SetSteeringInput(0.f);
+		Movement->SetHandbrakeInput(true);
+		return;
+	}
+
+	const int32 Mode = CVarCarPursuit.GetValueOnGameThread();
+	if (Mode == 0 || (Mode < 0 && commonCarData && !commonCarData->bUsePursuit))
+	{
+		Pursuit = {};
+		DriveAlongSpline(deltaSeconds);
+		return;
+	}
+
+	static const FGCarPursuitSettings Defaults;
+	Pursuit.Drive(*Car, *playerCarRef, *splineComponent, commonCarData ? commonCarData->Pursuit : Defaults, deltaSeconds);
 }
 
 bool AGAIControllerCommonCar::TraceShot()
@@ -142,6 +174,10 @@ void AGAIControllerCommonCar::StartShootDelay()
 
 void AGAIControllerCommonCar::Shoot_Implementation()
 {
+	if (!IsValid(GetPawn()) || !commonCarData)
+	{
+		return;
+	}
 	UE_LOG(LogTemp, Log, TEXT("Trying to shoot"));
 	AGGameState* gs = GetWorld()->GetGameState<AGGameState>();
 	if (!(gs))

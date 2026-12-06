@@ -8,6 +8,7 @@
 #include "Sound/SoundBase.h"
 #include "GEnemyBaseDataAsset.h"
 #include "AIController.h"
+#include "AI/GCarPursuit.h"
 #include "GAIControllerCommonCar.generated.h"
 
 class AGNewCommoncar;
@@ -37,7 +38,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEnemyBaseDataAsset> commonData;
 
+	UPROPERTY(Transient)
 	TObjectPtr<AAGSplineActor> splineOwnerRef;
+	UPROPERTY(Transient)
 	TObjectPtr<USplineComponent> splineComponent;
 
 private:
@@ -57,7 +60,10 @@ private:
 	FTimerHandle shootDelayHandle;
 	TObjectPtr<USoundBase> hitSound;
 	TObjectPtr<USoundBase> missSound;
-	AGPlayerCar* playerCarRef;
+	UPROPERTY(Transient)
+	TObjectPtr<AGPlayerCar> playerCarRef;
+	FGCarPursuit Pursuit;
+	float RetryTargetIn = 0.f;
 	TArray<TWeakObjectPtr<AWhos_DrivingCharacter>> playerCharacters;
 	// Base distance ahead of the car to aim at (cm)
 	float lookAheadDistance = 800.f;

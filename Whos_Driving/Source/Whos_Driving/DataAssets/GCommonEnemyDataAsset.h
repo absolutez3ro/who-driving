@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "AI/GCarPursuit.h"
 #include "GCommonEnemyDataAsset.generated.h"
 
 /**
@@ -14,6 +15,12 @@ class WHOS_DRIVING_API UGCommonEnemyDataAsset : public UDataAsset
 {
 	GENERATED_BODY()
 public:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pursuit")
+	bool bUsePursuit = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pursuit", meta = (EditCondition = "bUsePursuit", ShowOnlyInnerProperties))
+	FGCarPursuitSettings Pursuit;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
 	float lookAheadDistance = 800.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
