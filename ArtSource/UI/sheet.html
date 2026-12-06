@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;font:12px sans-serif;color:#aaa;display:flex}
+.col{flex:1;padding:14px;display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start}
+.dark{background:#2a2622}.light{background:linear-gradient(#c9d3dc,#e9e4da)}
+figure{margin:0}img{display:block;width:auto}
+</style></head><body><div class="col dark" id="a"></div><div class="col light" id="b"></div>
+<script type="module">
+import { ASSETS } from './manifest.js';
+const f = new URLSearchParams(location.search).get('folder') || 'Common';
+for (const id of ['a','b']) document.getElementById(id).innerHTML = ASSETS.filter(a => a.folder === f).map(a => {
+  const W = a.w + 2*a.pad, H = a.h + 2*a.pad, k = a.w > 300 ? .5 : 1;
+  return `<figure><img src="Export/${a.folder}/${a.name}.png" style="width:${W*k}px;height:${H*k}px"><figcaption>${a.name.replace('T_UI_','')}</figcaption></figure>`;
+}).join('');
+</script></body></html>

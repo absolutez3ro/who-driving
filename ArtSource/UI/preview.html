@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700&display=block" rel="stylesheet">
+<style>
+body{margin:0;background:#141210;color:#A99F8F;font:14px 'Sofia Sans Condensed',sans-serif;padding:16px}
+.row{display:flex;gap:16px;align-items:flex-start;margin-bottom:16px}
+.shot{position:relative;width:560px;height:360px;background-repeat:no-repeat;border:1px solid #2B2928;overflow:hidden}
+.layer{position:absolute;width:210px;height:210px}
+.layer img{position:absolute;left:0;top:0;width:210px;height:210px}
+.readout{position:absolute;left:76px;top:143px;width:58px;height:24px;text-align:center;font:700 19px/24px 'Sofia Sans Condensed';color:#E8DECB}
+.unit{position:absolute;left:76px;top:168px;width:58px;text-align:center;font:600 10px 'Sofia Sans Condensed';letter-spacing:1.5px;color:#8E867A}
+.icons{display:flex;flex-wrap:wrap;gap:14px;background:#2a2622;padding:12px;width:560px}
+.icons figure{margin:0;text-align:center;font-size:11px}
+.icons img{width:26px;height:26px;display:block;margin:0 auto 4px}
+.tint-bone img{filter:brightness(0) saturate(100%) invert(93%) sepia(8%) saturate(420%) hue-rotate(352deg)}
+.tint-repair img{filter:brightness(0) saturate(100%) invert(68%) sepia(64%) saturate(800%) hue-rotate(359deg)}
+</style></head><body>
+<div class="row">
+ <div class="shot" style="background-image:url(Export/_preview/01-hud.png);background-size:1920px 1032px;background-position:-10px -430px">
+  <div class="layer" style="left:40px;top:130px">
+   <img src="Export/HUD/T_UI_Speedo_Face.png"><img src="Export/HUD/T_UI_Speedo_DeathZone.png" style="clip-path:polygon(50% 50%,0 100%,0 0,30% 0)">
+   <img src="Export/HUD/T_UI_Speedo_DeathMark.png" style="transform:rotate(-67deg)"><img src="Export/HUD/T_UI_Speedo_Needle.png" style="transform:rotate(10deg)">
+   <img src="Export/HUD/T_UI_Speedo_Bezel.png"><div class="readout">87</div><div class="unit">КМ/Ч</div>
+  </div>
+ </div>
+ <div class="shot" style="background-image:url(Export/_preview/02-qte.png);background-size:1920px 1032px;background-position:-900px -260px">
+  <div class="layer" style="left:150px;top:50px;width:256px;height:256px">
+   <img src="Export/SkillCheck/T_UI_SkillCheck_Ring.png" style="width:256px;height:256px">
+   <img src="Export/SkillCheck/T_UI_SkillCheck_Zone.png" style="width:256px;height:256px;clip-path:polygon(50% 50%,30% 100%,70% 100%)">
+   <img src="Export/SkillCheck/T_UI_SkillCheck_Needle.png" style="width:256px;height:256px;transform:rotate(140deg)">
+  </div>
+ </div>
+</div>
+<div class="row"><div class="icons tint-bone" id="ic"></div><div class="icons tint-repair" id="ic2"></div></div>
+<script type="module">
+import { ICONS } from './kit.js';
+const html = Object.keys(ICONS).map(n => `<figure><img src="Export/Icons/T_UI_Icon_${n}.png">${n}</figure>`).join('');
+document.getElementById('ic').innerHTML = html; document.getElementById('ic2').innerHTML = html;
+</script></body></html>
