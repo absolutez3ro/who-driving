@@ -153,15 +153,16 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Combat|UI")
 	FGOnPlayerHealthChanged OnHealthChanged;
 
-	UFUNCTION(Exec)
-	void ExecSetMasterVolume(float newVolume);
-	UFUNCTION(Exec)
-	void ExecSetMusicVolume(float newVolume);
-	UFUNCTION(Exec)
-	void ExecSetSFXVolume(float newVolume);
-
 	UFUNCTION(Client, reliable, BlueprintCallable)
 	void LeaveRace();
+
+	void DisableCarInput();
+	void EnableCarInput();
+
+	UFUNCTION()
+	void HandleSecondTutorialStep();
+
+	UGVehicleCombatComponent* GetOwnedCombat() const;
 protected:
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type endPlayReason) override;
@@ -328,7 +329,7 @@ private:
 	bool bKnockedOut = false;
 	// The character whose ammunition and health OnWeaponAmmoChanged and OnHealthChanged report.
 	TWeakObjectPtr<UGVehicleCombatComponent> combatSource;
-	UGVehicleCombatComponent* GetOwnedCombat() const;
 	TWeakObjectPtr<AWhos_DrivingCharacter> reviveTarget;
 	FTimerHandle reviveTimer;
+	bool bForceVehicleInputDisable = false;
 };

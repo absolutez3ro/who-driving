@@ -144,6 +144,9 @@ public:
 	FOnCollarActivate OnCollarActivate;
 	UPROPERTY(BlueprintAssignable)
 	FOnCollarDisable OnCollarDisable;
+
+	UFUNCTION()
+	void HandleSecondTutorialStep();
 public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Vehicle|Damage")
 	float currentCarHealth = 0;
@@ -219,6 +222,7 @@ protected:
 	void HandleDoorState(FName moduleId, EGModuleState newState);
 
 	void ApplyFlipInput(float inputValue);
+	void StartAutoBreaking();
 protected:
 
 
@@ -279,6 +283,8 @@ protected:
 	bool bIsFlipped = false;
 	bool bIsRecoveringFromFlip = false;
 	FTimerHandle flipRecoveryTimer;
+
+	bool bIsAutoBreaking = false;
 private:
 	float GetAmmoTrayExtension() const;
 

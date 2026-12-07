@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "GTutorialManager.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep2);
+
 class UGMonologueDataAsset;
 
 UENUM(BlueprintType)
@@ -32,17 +34,26 @@ public:
 	void HandleMonologueFinished();
 	UFUNCTION()
 	void HandleCheckpoint(int32 checkpointIndex);
+	UFUNCTION()
+	void HandleSeatChanged();
+
+	UPROPERTY(BlueprintAssignable)
+	FOnStep2 OnStep2;
 
 protected:
 	void BeginPlay() override;
 	void StartFirstMonologue();
+	void StartNewMonologue();
+	void StartNewStep(ETutorialStep newStep);
+	void SubscribeOnDelegates();
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
-	TArray<ETutorialStep> tutorialSteps; 
+	TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>> tutorialSteps; 
+	TObjectPtr<UGMonologueDataAsset> currentMonologue = nullptr;
 	int32 currentStepIndex = 0;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Messages")
-	TObjectPtr<UGMonologueDataAsset> Step1Monologue;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Messages")
-	TObjectPtr<UGMonologueDataAsset> Step2Monologue;
+	ETutorialStep currentStep = ETutorialStep::None;
+
+private:
+	TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* GetPairByIndex(TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>& map, int32 index);
 };

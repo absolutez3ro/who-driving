@@ -256,42 +256,6 @@ bool AGPlayerController::CanRepairCurrentModule() const
 	return false;
 }
 
-void AGPlayerController::ExecSetMasterVolume(float newVolume)
-{
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UGAudioManagerSubsystem* AudioManager =
-			GI->GetSubsystem<UGAudioManagerSubsystem>())
-		{
-			AudioManager->SetMasterVolume(newVolume);
-		}
-	}
-}
-
-void AGPlayerController::ExecSetMusicVolume(float newVolume)
-{
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UGAudioManagerSubsystem* AudioManager =
-			GI->GetSubsystem<UGAudioManagerSubsystem>())
-		{
-			AudioManager->SetMusicVolume(newVolume);
-		}
-	}
-}
-
-void AGPlayerController::ExecSetSFXVolume(float newVolume)
-{
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UGAudioManagerSubsystem* AudioManager =
-			GI->GetSubsystem<UGAudioManagerSubsystem>())
-		{
-			AudioManager->SetSFXVolume(newVolume);
-		}
-	}
-}
-
 void AGPlayerController::StartSkillCheck()
 {
 	ULocalPlayer* localPlayer = GetLocalPlayer();
@@ -481,15 +445,18 @@ void AGPlayerController::RefreshVehicleView()
 					{
 						input->AddMappingContext(gameplayMappingContext, 2);
 					}
-					UInputMappingContext* activeContext = seatedVehicle ? vehicleMappingContext.Get() : walkingMappingContext.Get();
-					UInputMappingContext* inactiveContext = seatedVehicle ? walkingMappingContext.Get() : vehicleMappingContext.Get();
-					if (inactiveContext)
+					if (!bForceVehicleInputDisable)
 					{
-						input->RemoveMappingContext(inactiveContext);
-					}
-					if (activeContext)
-					{
-						input->AddMappingContext(activeContext, 0);
+						UInputMappingContext* activeContext = seatedVehicle ? vehicleMappingContext.Get() : walkingMappingContext.Get();
+						UInputMappingContext* inactiveContext = seatedVehicle ? walkingMappingContext.Get() : vehicleMappingContext.Get();
+						if (inactiveContext)
+						{
+							input->RemoveMappingContext(inactiveContext);
+						}
+						if (activeContext)
+						{
+							input->AddMappingContext(activeContext, 0);
+						}
 					}
 				}
 			}
@@ -1139,6 +1106,36 @@ void AGPlayerController::LeaveRace_Implementation()
 	}
 }
 
+
+void AGPlayerController::DisableCarInput()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		if (vehicleMappingContext)
+		{
+			subsystem->RemoveMappingContext(vehicleMappingContext);
+		}
+	}
+}
+
+void AGPlayerController::EnableCarInput()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		if (vehicleMappingContext)
+		{
+			subsystem->AddMappingContext(vehicleMappingContext, 0);
+		}
+	}
+}
+
+void AGPlayerController::HandleSecondTutorialStep()
+{
+	DisableCarInput();
+	bForceVehicleInputDisable = true;
+}
 
 AWhos_DrivingCharacter* AGPlayerController::GetChar()
 {

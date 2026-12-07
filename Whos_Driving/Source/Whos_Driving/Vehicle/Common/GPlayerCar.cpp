@@ -578,6 +578,20 @@ void AGPlayerCar::Tick(float deltaSeconds)
 		ammoTrayProgress = FMath::FInterpConstantTo(ammoTrayProgress, target, deltaSeconds, 1.0f / ammoTrayDuration);
 		ammoTray->SetRelativeLocation(ammoTrayClosedLocation + FVector(GetAmmoTrayExtension(), 0.0, 0.0));
 	}
+
+	if (bIsAutoBreaking)
+	{
+		const float speed = FMath::Abs(GetSpeed());
+		if (speed <= 0.0f)
+		{
+			bIsAutoBreaking = false;
+			GetVehicleMovementComponent()->SetBrakeInput(0.0f);
+			GetVehicleMovementComponent()->SetHandbrakeInput(true);
+
+			return;
+		}
+		GetVehicleMovementComponent()->SetBrakeInput(1.0f);
+	}
 }
 
 void AGPlayerCar::UpdateSteeringWheelAngle()
@@ -950,9 +964,24 @@ void AGPlayerCar::ApplyFlipInput(float inputValue)
 	}
 }
 
+void AGPlayerCar::StartAutoBreaking()
+{
+	if (FMath::Abs(GetSpeed()) <= 0.0f)
+	{
+		return;
+	}
+	bIsAutoBreaking = true;
+	GetVehicleMovementComponent()->SetThrottleInput(0.0f);
+}
+
 void AGPlayerCar::ExecDamageModule(const FName& moduleId, float damage)
 {
 	DamageModule(moduleId, damage);
+}
+
+void AGPlayerCar::HandleSecondTutorialStep()
+{
+	StartAutoBreaking();
 }
 
 void AGPlayerCar::InputSteeringReleased(const FInputActionValue& value)
