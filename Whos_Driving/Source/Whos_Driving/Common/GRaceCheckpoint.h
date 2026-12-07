@@ -22,10 +22,18 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnCheckpointAchieve OnCheckpointAchieve;
 
+	UFUNCTION(BlueprintPure)
+	bool IsCheckpointForTutorial() const 
+	{
+		return bIsTutorialCheckpoint;
+	}
+
 protected:
 	void BeginPlay() override;
 	UPROPERTY(EditInstanceOnly, BlueprintReadOnly)
 	int32 checkpointIndex = 0;
+	UPROPERTY(EditInstanceOnly, BlueprintReadOnly)
+	bool bIsTutorialCheckpoint = false;
 	UFUNCTION()
 	virtual void OnComponentBeginOverlap(UPrimitiveComponent* OverlappingComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, 
 	bool bFromSweep, const FHitResult& SweepResult);

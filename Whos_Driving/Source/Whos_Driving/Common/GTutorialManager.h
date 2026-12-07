@@ -30,6 +30,8 @@ public:
 
 	UFUNCTION()
 	void HandleMonologueFinished();
+	UFUNCTION()
+	void HandleCheckpoint(int32 checkpointIndex);
 
 protected:
 	void BeginPlay() override;
@@ -38,6 +40,7 @@ protected:
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
 	TArray<ETutorialStep> tutorialSteps; 
+	int32 currentStepIndex = 0;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Messages")
 	TObjectPtr<UGMonologueDataAsset> Step1Monologue;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Messages")

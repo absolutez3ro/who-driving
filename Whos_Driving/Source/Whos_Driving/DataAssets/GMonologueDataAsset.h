@@ -14,7 +14,7 @@ struct FMonologueMessage
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FText Text;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	float DisplayDuration = 0.0f;
+	float DisplayDurationSeconds = 0.0f;
 };
 
 /**
