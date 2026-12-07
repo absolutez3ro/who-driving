@@ -19,7 +19,7 @@ namespace
 	constexpr float testPlayerAcceleration = 900.0f;
 	constexpr float testPlayerBraking = 1200.0f;
 
-	// Same early-contact allowance as the real driver.
+	// Contact tolerance for the stand-in geometry.
 	constexpr float testContactMargin = 35.0f;
 
 	// A stand-in for the physics: a box that follows the brain's wishes with limited acceleration and lane-change speed,
@@ -444,6 +444,17 @@ bool FGChaseRestraintTest::RunTest(const FString& parameters)
 	pinnedSituation.playerSpeed = 3000.0f;
 	pinnedSituation.ownSpeed = 3000.0f;
 	pinnedSituation.bTouchingPlayer = true;
+
+	// One physics callback is enough to finish a confirmed slam, even if the bodies separate immediately.
+	FGChaseTestRig struck;
+	struck.profile.AttackStyle = EGChaseAttackStyle::SideSlam;
+	struck.profile.Aggression = 1.0f;
+	struck.situation.flankSide = 1.0f;
+	TestTrue(TEXT("The car commits to a side ram"), struck.RunUntilAttacking(10.0f));
+	struck.situation.bTouchingPlayer = true;
+	struck.situation.bRamLanded = true;
+	struck.brain.Update(struck.situation, struck.profile, testStep, struck.random);
+	TestTrue(TEXT("A confirmed ram peels away on the first update"), struck.brain.GetState() == EGChaseState::Veer);
 
 	FGChaseCommand pinnedCommand;
 	for (float time = 0.0f; time < 0.5f; time += testStep)

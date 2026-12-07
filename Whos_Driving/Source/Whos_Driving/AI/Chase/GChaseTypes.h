@@ -243,6 +243,8 @@ struct FGChaseSituation
 	bool bRearBlocked = false;
 
 	bool bTouchingPlayer = false;
+	// A physics contact confirmed a side or rear ram this frame.
+	bool bRamLanded = false;
 
 	// The road ahead is straight and long enough to commit to a hit.
 	bool bRoadAllowsAttack = false;

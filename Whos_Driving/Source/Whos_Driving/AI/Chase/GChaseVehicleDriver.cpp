@@ -1,6 +1,7 @@
 #include "AI/Chase/GChaseVehicleDriver.h"
 
 #include "AI/Chase/GChaseCoordinator.h"
+#include "AI/GNewCommoncar.h"
 #include "ChaosVehicleMovementComponent.h"
 #include "ChaosVehicleWheel.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -15,10 +16,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogChase, Log, All);
 namespace
 {
 	constexpr ESplineCoordinateSpace::Type worldSpace = ESplineCoordinateSpace::World;
-
-	// Bodies count as touching a little before the measured contact size, because both cars lean and bounce.
-	constexpr float contactMargin = 35.0f;
-	constexpr float contactHeight = 250.0f;
 
 	// How far ahead the road is read, in seconds of travel and clamped in centimetres.
 	constexpr float previewTime = 0.9f;
@@ -497,10 +494,11 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	situation.playerSpeed = FMath::Max(0.0f, static_cast<float>(FVector::DotProduct(player.GetVelocity(), playerRoadDirection)));
 	situation.ownSpeed = static_cast<float>(FVector::DotProduct(car.GetVelocity(), roadDirection));
 
-	const FVector toCar = carLocation - playerLocation;
-	situation.bTouchingPlayer = FMath::Abs(FVector::DotProduct(toCar, player.GetActorForwardVector())) < profile.ContactLength + contactMargin
-		&& FMath::Abs(FVector::DotProduct(toCar, player.GetActorRightVector())) < profile.ContactWidth + contactMargin
-		&& FMath::Abs(toCar.Z) < contactHeight;
+	if (const auto* enemy = Cast<AGNewCommoncar>(&car))
+	{
+		situation.bTouchingPlayer = enemy->HasRecentPlayerContact(player);
+		situation.bRamLanded = enemy->HasLandedRam(player);
+	}
 
 	situation.bRoadAllowsAttack = bend < attackMaximumBend
 		&& roadLeft > preview + roadEndMargin

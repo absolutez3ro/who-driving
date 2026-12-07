@@ -127,7 +127,7 @@ void FGChaseBrain::UpdateContact(const FGChaseSituation& situation, const FGChas
 		contactTime = recentContactTimer > 0.0f ? contactTime + deltaTime : 0.0f;
 	}
 
-	if (!situation.bTouchingPlayer || contactTime <= shortContact)
+	if (!situation.bTouchingPlayer || (!situation.bRamLanded && contactTime <= shortContact))
 	{
 		return;
 	}

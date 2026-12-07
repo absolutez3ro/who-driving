@@ -2,11 +2,15 @@
 
 
 #include "AI/GNewCommoncar.h"
+#include "AI/GAIControllerCommonCar.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GEnemyBaseDataAsset.h"
+#include "GPlayerCar.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 #include "GGameState.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogChaseImpact, Log, All);
 
 
 // Called when the game starts or when spawned
@@ -41,11 +45,77 @@ void AGNewCommoncar::BeginPlay()
 		UE_LOG(LogTemp, Error, TEXT("Failed to load Skeletal Mesh from Data Asset on %s"), *GetName());
 	}
 
+	GetMesh()->SetUseCCD(true);
 	if (HasAuthority())
 	{
+		GetMesh()->SetNotifyRigidBodyCollision(true);
+		GetMesh()->OnComponentHit.AddDynamic(this, &AGNewCommoncar::OnChassisHit);
 		AGGameState* gameState = GetWorld()->GetGameState<AGGameState>();
 		OnDeath.AddDynamic(gameState, &AGGameState::HandleEnemyDeath);
 	}
+}
+
+bool AGNewCommoncar::HasRecentPlayerContact(const AActor& player) const
+{
+	// Chaos reports contacts on physics steps; keep a short window across game ticks.
+	return lastContactCar.Get() == &player && GetWorld()->GetTimeSeconds() - lastContactTime <= 0.1;
+}
+
+bool AGNewCommoncar::HasLandedRam(const AActor& player) const
+{
+	return bLandedRam && HasRecentPlayerContact(player);
+}
+
+void AGNewCommoncar::OnChassisHit(UPrimitiveComponent* hitComponent, AActor* otherActor, UPrimitiveComponent* otherComponent,
+	FVector normalImpulse, const FHitResult& hit)
+{
+	AGPlayerCar* player = Cast<AGPlayerCar>(otherActor);
+	if (!player || hitComponent != GetMesh() || otherComponent != player->GetMesh() || normalImpulse.IsNearlyZero())
+	{
+		return;
+	}
+
+	const auto* controller = Cast<AGAIControllerCommonCar>(GetController());
+	const EGChaseState state = controller && controller->UsesChaseDriver()
+		? controller->GetChaseDriver().GetState() : EGChaseState::Shadow;
+	const bool bSide = state == EGChaseState::AttackSlam;
+	const bool bRear = state == EGChaseState::AttackShunt;
+	const bool bSameContact = HasRecentPlayerContact(*player);
+	lastContactCar = player;
+	lastContactTime = GetWorld()->GetTimeSeconds();
+	bLandedRam &= bSameContact && (bSide || bRear);
+	if (bLandedRam || (!bSide && !bRear))
+	{
+		return;
+	}
+
+	// Use a real body contact and its planar normal, as in the slam/shunt classifier in Burnout.
+	const FVector toPlayer = player->GetActorLocation() - GetActorLocation();
+	const FVector normal = hit.ImpactNormal.GetSafeNormal2D();
+	const FVector push = FVector::DotProduct(normal, toPlayer) > 0.0 ? normal : -normal;
+	const FVector playerForward = player->GetActorForwardVector().GetSafeNormal2D();
+	const float alignment = FVector::DotProduct(push, playerForward);
+	const float playerMass = otherComponent->GetMass();
+	const float hitSpeed = FMath::Abs(FVector::DotProduct(normalImpulse, push)) / FMath::Max(playerMass, 1.0f);
+	if (FMath::Abs(hit.ImpactNormal.Z) > 0.6 || (bSide ? FMath::Abs(alignment) > 0.65f : alignment < 0.65f)
+		|| hitSpeed < 35.0f)
+	{
+		return;
+	}
+
+	bLandedRam = true;
+	// A small extra push makes a deliberate hit readable. Apply it in the COM plane so a side hit
+	// can yaw the player at the contact point without adding a vertical kick or roll from the assist.
+	const FVector center = otherComponent->GetCenterOfMass();
+	FVector point = center + (hit.ImpactPoint - center).GetClampedToMaxSize2D(210.0);
+	point.Z = center.Z;
+	const float extraSpeed = FMath::Min(hitSpeed * (bSide ? 0.45f : 0.25f), bSide ? 140.0f : 100.0f);
+	if (otherComponent->IsSimulatingPhysics())
+	{
+		otherComponent->AddImpulseAtLocation(push * (playerMass * extraSpeed), point);
+	}
+	UE_LOG(LogChaseImpact, Log, TEXT("%s landed %s: contact %.0f cm/s, assist %.0f cm/s"),
+		*GetName(), bSide ? TEXT("slam") : TEXT("shunt"), hitSpeed, extraSpeed);
 }
 
 // Called every frame

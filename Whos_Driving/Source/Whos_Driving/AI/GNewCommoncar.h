@@ -11,6 +11,7 @@
  * 
  */
 class UGEnemyBaseDataAsset;
+class UPrimitiveComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGOnDeath, int32, scrapPrice, int32, indexInWave);
 
@@ -50,6 +51,9 @@ public:
 	TObjectPtr<UGEnemyBaseDataAsset> baseData;
 	void SetIndexInWave(int32 ind);
 
+	bool HasRecentPlayerContact(const AActor& player) const;
+	bool HasLandedRam(const AActor& player) const;
+
 	// Health left, 0..1 of full health.
 	float GetHealthShare() const
 	{
@@ -62,4 +66,13 @@ protected:
 	int32 normalEnemyDropMin = 0;
 	int32 normalEnemyDropMax = 0;
 	float currentHp = 1;
+
+private:
+	UFUNCTION()
+	void OnChassisHit(UPrimitiveComponent* hitComponent, AActor* otherActor, UPrimitiveComponent* otherComponent,
+		FVector normalImpulse, const FHitResult& hit);
+
+	TWeakObjectPtr<AActor> lastContactCar;
+	double lastContactTime = -1.0;
+	bool bLandedRam = false;
 };
