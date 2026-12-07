@@ -3,15 +3,26 @@
 
 #include "AI/GEnemySpawner.h"
 
-
+void AGEnemySpawner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AGEnemySpawner, collectiveHp);
+	DOREPLIFETIME(AGEnemySpawner, maxCollectiveHp);
+	DOREPLIFETIME(AGEnemySpawner, wavesKilled);
+	DOREPLIFETIME(AGEnemySpawner, lastCheckpoint);
+}
 
 // Called when the game starts or when spawned
 void AGEnemySpawner::BeginPlay()
 {
+	wavesKilled = 0;
+	lastCheckpoint = 0;
 	Super::BeginPlay();
 	if (spawnerData)
 	{
 		waves = spawnerData->waves;
+		collectiveHp.SetNum(waves.Num());
+		maxCollectiveHp.SetNum(waves.Num());
 		spawnDistance = spawnerData->spawnDistance;
 	}
 	else
@@ -114,10 +125,14 @@ FTransform AGEnemySpawner::FindTransformToSpawn(int32 ind, int32 total)
 
 void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 {
+	lastCheckpoint = waveIndex;
+	int32 actualIndex = FMath::Min(waveIndex + wavesKilled, waves.Num()-1);
+	collectiveHp[actualIndex]=0;
+	maxCollectiveHp[actualIndex] = 0;
 	int32 waveSize = 1;
-	if (waves.IsValidIndex(waveIndex))
+	if (waves.IsValidIndex(actualIndex))
 	{
-		waveSize = waves[waveIndex];
+		waveSize = waves[actualIndex];
 	}
 	else
 	{
@@ -128,12 +143,11 @@ void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 	}
 	for (int32 i =0; i< waveSize; i++)
 	{
-		SpawnEnemy(i, waveSize);
+		SpawnEnemy(i, waveSize, actualIndex);
 	}
 }
 
-
-void AGEnemySpawner::SpawnEnemy(int32 ind, int32 total)
+void AGEnemySpawner::SpawnEnemy(int32 ind, int32 total, int32 waveIndex)
 {
 	if (total<1)
 	{
@@ -147,6 +161,28 @@ void AGEnemySpawner::SpawnEnemy(int32 ind, int32 total)
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	GetWorld()->SpawnActor<AActor>(enemyCarClass, SpawnTransform, Params);
+	TObjectPtr<AGNewCommoncar> enemy = GetWorld()->SpawnActor<AGNewCommoncar>(enemyCarClass, SpawnTransform, Params);
+	enemy->OnDamaged.AddDynamic(this, &AGEnemySpawner::HandleEnemyDamaged);
+	enemy->myWaveNumber = waveIndex;
+	collectiveHp[waveIndex] += enemy->GetMaxHp();
+	maxCollectiveHp[waveIndex] += enemy->GetMaxHp();
 }
 
+
+
+void AGEnemySpawner::HandleEnemyDamaged_Implementation(float damageAmount, int32 waveNumber)
+{
+	int32 actualIndex = FMath::Min(waveNumber, waves.Num()-1);
+	bool thresholdBreached = collectiveHp[actualIndex] / maxCollectiveHp[actualIndex] > 0.5 && (collectiveHp[actualIndex]- damageAmount)/maxCollectiveHp[actualIndex] <= 0.5;
+	collectiveHp[actualIndex] -= damageAmount;
+	if (thresholdBreached)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, FString::Printf(TEXT("HALF WAVE KILLED, SPAWNING")));
+		wavesKilled++;
+		SpawnWave(lastCheckpoint);
+	}
+	else
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, FString::Printf(TEXT("WAVE Damaged %f/%f"), collectiveHp[actualIndex], maxCollectiveHp[actualIndex]));
+	}
+}
