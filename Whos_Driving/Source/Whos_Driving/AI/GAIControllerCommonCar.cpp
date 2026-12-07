@@ -13,10 +13,79 @@
 #include "Common/Whos_DrivingCharacter.h"
 #include "Vehicle/Components/GVehicleCombatComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "DrawDebugHelpers.h"
 
-static TAutoConsoleVariable<int32> CVarCarPursuit(
-	TEXT("wd.AI.Pursuit"), -1,
-	TEXT("-1: use enemy data asset, 0: legacy spline driver, 1: pursuit driver (server)."));
+namespace
+{
+	TAutoConsoleVariable<int32> enemyDriverVariable(
+		TEXT("wd.AI.Driver"), -1,
+		TEXT("Enemy driving logic on the server. -1: as set in the enemy data asset, 0: legacy spline follower, 1: chase."));
+
+	TAutoConsoleVariable<bool> chaseDebugVariable(
+		TEXT("wd.AI.ChaseDebug"), false,
+		TEXT("Shows over every enemy car what its driver is doing. Visible on the server (PIE host) only."));
+
+	// Cars further from the player car than this are not labelled.
+	constexpr float debugLabelRange = 15000.0f;
+	constexpr float debugLabelHeight = 210.0f;
+	constexpr float centimetersPerSecondToKmh = 0.036f;
+
+	// More than any enemy's health: what finishes off a wrecked car.
+	constexpr float wreckDamage = 1.0e9f;
+
+#if ENABLE_DRAW_DEBUG
+	void DrawChaseDebug(const AWheeledVehiclePawn& car, const AGPlayerCar& player, const FGChaseVehicleDriver* chaseDriver)
+	{
+		if (!chaseDebugVariable.GetValueOnGameThread() || car.GetSquaredDistanceTo(&player) > FMath::Square(debugLabelRange))
+		{
+			return;
+		}
+
+		const float speedKmh = static_cast<float>(car.GetVelocity().Size2D()) * centimetersPerSecondToKmh;
+		const FVector labelLocation = car.GetActorLocation() + FVector(0.0, 0.0, debugLabelHeight);
+		if (!chaseDriver)
+		{
+			DrawDebugString(car.GetWorld(), labelLocation, FString::Printf(TEXT("Legacy  %.0f km/h"), speedKmh), nullptr, FColor::Yellow, 0.0f, true);
+			return;
+		}
+
+		if (!chaseDriver->IsAwake())
+		{
+			DrawDebugString(car.GetWorld(), labelLocation, TEXT("Parked"), nullptr, FColor::Silver, 0.0f, true);
+			return;
+		}
+
+		if (chaseDriver->IsWrecked())
+		{
+			DrawDebugString(car.GetWorld(), labelLocation, TEXT("Wrecked"), nullptr, FColor::Magenta, 0.0f, true);
+			return;
+		}
+
+		const EGChaseState state = chaseDriver->GetState();
+		const bool bHitting = state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt;
+		const bool bLiningUp = state == EGChaseState::Flank || state == EGChaseState::LineUpShunt;
+		const FColor color = bHitting ? FColor::Red : (bLiningUp ? FColor::Orange : FColor::Cyan);
+		const FGChaseSituation& situation = chaseDriver->GetSituation();
+		const TCHAR* turn = situation.flankSide > 0.0f ? TEXT("  [turn: right side]") : (situation.flankSide < 0.0f ? TEXT("  [turn: left side]") : TEXT(""));
+		const FString label = FString::Printf(TEXT("%s  %.0f km/h (wants %.0f%s%s)\nlead %.1f m  side %.1f m  %s column, row %d%s%s"),
+			*StaticEnum<EGChaseState>()->GetNameStringByValue(static_cast<int64>(state)),
+			speedKmh,
+			chaseDriver->GetTargetSpeed() * centimetersPerSecondToKmh,
+			chaseDriver->GetSpeedLimit() != EGChaseSpeedLimit::None ? TEXT(", ") : TEXT(""),
+			LexToString(chaseDriver->GetSpeedLimit()),
+			situation.lead * 0.01f,
+			(situation.ownOffset - situation.playerOffset) * 0.01f,
+			situation.formationLane >= 0 ? TEXT("right") : TEXT("left"),
+			situation.formationRow + 1,
+			turn,
+			situation.bHasAttackSlot ? TEXT("  [attack slot]") : TEXT(""));
+
+		DrawDebugString(car.GetWorld(), labelLocation, label, nullptr, color, 0.0f, true);
+		DrawDebugLine(car.GetWorld(), car.GetActorLocation(), chaseDriver->GetAimPoint(), color, false, -1.0f, 0, 6.0f);
+		DrawDebugSphere(car.GetWorld(), chaseDriver->GetAimPoint(), 40.0f, 8, color, false, -1.0f, 0, 4.0f);
+	}
+#endif
+}
 
 void AGAIControllerCommonCar::BeginPlay()
 {
@@ -92,7 +161,7 @@ void AGAIControllerCommonCar::SetPlayerRef()
 	AActor* foundCar = UGameplayStatics::GetActorOfClass(GetWorld(), AGPlayerCar::StaticClass());
 
 	playerCarRef = Cast<AGPlayerCar>(foundCar);
-	RetryTargetIn = 0.5f;
+	playerSearchDelay = 0.5f;
 
 	playerCharacters.Empty();
 	TArray<AActor*> foundPlayers;
@@ -110,40 +179,91 @@ void AGAIControllerCommonCar::SetPlayerRef()
 void AGAIControllerCommonCar::Tick(float deltaSeconds)
 {
 	Super::Tick(deltaSeconds);
-	AWheeledVehiclePawn* Car = Cast<AWheeledVehiclePawn>(GetPawn());
-	if (!HasAuthority() || !Car || !Car->GetVehicleMovementComponent())
+	AWheeledVehiclePawn* car = Cast<AWheeledVehiclePawn>(GetPawn());
+	if (!HasAuthority() || !car || !car->GetVehicleMovementComponent())
 	{
 		return;
 	}
 
-	if (!IsValid(playerCarRef) && (RetryTargetIn -= deltaSeconds) <= 0.f)
+	if (!IsValid(playerCarRef))
 	{
-		SetPlayerRef();
+		playerSearchDelay -= deltaSeconds;
+		if (playerSearchDelay <= 0.0f)
+		{
+			SetPlayerRef();
+		}
 	}
 
-	const AGGameState* State = GetWorld()->GetGameState<AGGameState>();
-	if (!IsValid(playerCarRef) || !IsValid(splineComponent) || splineComponent->GetSplineLength() < 1.f
-		|| (State && State->RaceFinished))
+	if (!IsValid(playerCarRef) || !IsValid(splineComponent) || splineComponent->GetSplineLength() < 1.0f)
 	{
-		Pursuit = {};
-		UChaosVehicleMovementComponent* Movement = Car->GetVehicleMovementComponent();
-		Movement->SetThrottleInput(0.f);
-		Movement->SetBrakeInput(0.f);
-		Movement->SetSteeringInput(0.f);
-		Movement->SetHandbrakeInput(true);
+		chaseDriver.Reset();
+		StopCar();
 		return;
 	}
 
-	const int32 Mode = CVarCarPursuit.GetValueOnGameThread();
-	if (Mode == 0 || (Mode < 0 && commonCarData && !commonCarData->bUsePursuit))
+	if (!UsesChaseDriver())
 	{
-		Pursuit = {};
+		chaseDriver.Reset();
 		DriveAlongSpline(deltaSeconds);
+#if ENABLE_DRAW_DEBUG
+		DrawChaseDebug(*car, *playerCarRef, nullptr);
+#endif
 		return;
 	}
 
-	static const FGCarPursuitSettings Defaults;
-	Pursuit.Drive(*Car, *playerCarRef, *splineComponent, commonCarData ? commonCarData->Pursuit : Defaults, deltaSeconds);
+	const AGGameState* gameState = GetWorld()->GetGameState<AGGameState>();
+	if (gameState && gameState->RaceFinished)
+	{
+		chaseDriver.Reset();
+		StopCar();
+		return;
+	}
+
+	static const FGChaseProfile defaultProfile;
+	const FGChaseProfile& profile = commonCarData ? commonCarData->Chase : defaultProfile;
+	AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(car);
+
+	chaseDriver.Drive(*car, *playerCarRef, *splineComponent, profile, enemyCar ? enemyCar->GetHealthShare() : 1.0f, deltaSeconds);
+#if ENABLE_DRAW_DEBUG
+	DrawChaseDebug(*car, *playerCarRef, &chaseDriver);
+#endif
+
+	// A wreck tumbles for a moment and then dies the way a shot car does, scrap for the players included.
+	if (chaseDriver.IsWrecked() && chaseDriver.GetWreckTime() >= profile.WreckTime)
+	{
+		if (enemyCar)
+		{
+			enemyCar->TakeDamage(wreckDamage, FDamageEvent(), nullptr, nullptr);
+		}
+		else
+		{
+			car->Destroy();
+		}
+	}
+}
+
+bool AGAIControllerCommonCar::UsesChaseDriver() const
+{
+	const int32 forcedDriver = enemyDriverVariable.GetValueOnGameThread();
+	if (forcedDriver >= 0)
+	{
+		return forcedDriver != 0;
+	}
+
+	return !commonCarData || commonCarData->Driver == EGEnemyDriver::Chase;
+}
+
+void AGAIControllerCommonCar::StopCar()
+{
+	const AWheeledVehiclePawn* car = Cast<AWheeledVehiclePawn>(GetPawn());
+	UChaosVehicleMovementComponent* movement = car ? car->GetVehicleMovementComponent() : nullptr;
+	if (movement)
+	{
+		movement->SetThrottleInput(0.0f);
+		movement->SetBrakeInput(0.0f);
+		movement->SetSteeringInput(0.0f);
+		movement->SetHandbrakeInput(true);
+	}
 }
 
 bool AGAIControllerCommonCar::TraceShot()
@@ -174,7 +294,7 @@ void AGAIControllerCommonCar::StartShootDelay()
 
 void AGAIControllerCommonCar::Shoot_Implementation()
 {
-	if (!IsValid(GetPawn()) || !commonCarData)
+	if (!IsValid(GetPawn()) || !commonCarData || chaseDriver.IsWrecked())
 	{
 		return;
 	}

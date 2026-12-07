@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
-#include "AI/GCarPursuit.h"
+#include "AI/Chase/GChaseTypes.h"
 #include "GCommonEnemyDataAsset.generated.h"
 
 /**
@@ -15,11 +15,13 @@ class WHOS_DRIVING_API UGCommonEnemyDataAsset : public UDataAsset
 {
 	GENERATED_BODY()
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pursuit")
-	bool bUsePursuit = true;
+	// Which driving logic this enemy runs. Legacy is the old spline follower set up under "movement".
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	EGEnemyDriver Driver = EGEnemyDriver::Chase;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pursuit", meta = (EditCondition = "bUsePursuit", ShowOnlyInnerProperties))
-	FGCarPursuitSettings Pursuit;
+	// How this enemy keeps pace with the player car and attacks it.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving", meta = (EditCondition = "Driver == EGEnemyDriver::Chase"))
+	FGChaseProfile Chase;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
 	float lookAheadDistance = 800.f;

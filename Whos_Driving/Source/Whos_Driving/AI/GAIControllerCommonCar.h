@@ -8,7 +8,7 @@
 #include "Sound/SoundBase.h"
 #include "GEnemyBaseDataAsset.h"
 #include "AIController.h"
-#include "AI/GCarPursuit.h"
+#include "AI/Chase/GChaseVehicleDriver.h"
 #include "GAIControllerCommonCar.generated.h"
 
 class AGNewCommoncar;
@@ -32,6 +32,14 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Shoot();
 
+	// True when the chase driver runs this car, false for the legacy spline follower.
+	bool UsesChaseDriver() const;
+
+	const FGChaseVehicleDriver& GetChaseDriver() const
+	{
+		return chaseDriver;
+	}
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGCommonEnemyDataAsset> commonCarData;
 
@@ -44,6 +52,7 @@ public:
 	TObjectPtr<USplineComponent> splineComponent;
 
 private:
+	void StopCar();
 	void DriveAlongSpline(float DeltaSeconds);
 	void StartShootDelay();
 	void SetPlayerRef();
@@ -62,8 +71,12 @@ private:
 	TObjectPtr<USoundBase> missSound;
 	UPROPERTY(Transient)
 	TObjectPtr<AGPlayerCar> playerCarRef;
-	FGCarPursuit Pursuit;
-	float RetryTargetIn = 0.f;
+
+	// Keeps pace with the player car and rams it. DriveAlongSpline stays available as the legacy driver.
+	FGChaseVehicleDriver chaseDriver;
+
+	// Seconds until the next search for the player car while there is none.
+	float playerSearchDelay = 0.0f;
 	TArray<TWeakObjectPtr<AWhos_DrivingCharacter>> playerCharacters;
 	// Base distance ahead of the car to aim at (cm)
 	float lookAheadDistance = 800.f;
@@ -85,3 +98,4 @@ private:
 	float playerSpeedThershhold = 10.0f;
 	bool followPlayer = false;
 };
+

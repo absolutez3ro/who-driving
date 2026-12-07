@@ -49,6 +49,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEnemyBaseDataAsset> baseData;
 	void SetIndexInWave(int32 ind);
+
+	// Health left, 0..1 of full health.
+	float GetHealthShare() const
+	{
+		return maxHp > 0.0f ? FMath::Clamp(currentHp / maxHp, 0.0f, 1.0f) : 0.0f;
+	}
 protected:
 	void BeginPlay() override;
 	int32 indexInWave=-1;
