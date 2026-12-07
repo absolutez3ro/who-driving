@@ -175,7 +175,7 @@ void AGEnemySpawner::HandleEnemyDamaged_Implementation(float damageAmount, int32
 	int32 actualIndex = FMath::Min(waveNumber, waves.Num()-1);
 	bool thresholdBreached = collectiveHp[actualIndex] / maxCollectiveHp[actualIndex] > 0.5 && (collectiveHp[actualIndex]- damageAmount)/maxCollectiveHp[actualIndex] <= 0.5;
 	collectiveHp[actualIndex] -= damageAmount;
-	if (thresholdBreached)
+	if (thresholdBreached && lastCheckpoint==waveNumber)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, FString::Printf(TEXT("HALF WAVE KILLED, SPAWNING")));
 		wavesKilled++;
