@@ -33,6 +33,7 @@ public:
 
 protected:
 	void BeginPlay() override;
+	void StartFirstMonologue();
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")

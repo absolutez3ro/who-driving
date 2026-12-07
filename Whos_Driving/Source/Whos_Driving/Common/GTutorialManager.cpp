@@ -13,6 +13,11 @@ AGTutorialManager::AGTutorialManager()
 void AGTutorialManager::BeginPlay()
 {
 	Super::BeginPlay();
+	GetWorld()->OnWorldBeginPlay.AddUObject(this, &AGTutorialManager::StartFirstMonologue);
+}
+
+void AGTutorialManager::StartFirstMonologue()
+{
 	if (UGMonologueSubsystem* monologueManager = GetGameInstance()->GetSubsystem<UGMonologueSubsystem>())
 	{
 		monologueManager->OnMonologueFinished.AddDynamic(this, &AGTutorialManager::HandleMonologueFinished);
