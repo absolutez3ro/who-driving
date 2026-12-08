@@ -2,7 +2,36 @@
 
 
 #include "AI/GEnemySpawner.h"
+#include "EngineUtils.h"
 #include "GGIWhosDriving.h"
+#include "HAL/IConsoleManager.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogEnemySpawner, Log, All);
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	constexpr int32 spawnerMostBusesAtOnce = 6;
+
+	void SpawnBusesFromConsole(const TArray<FString>& arguments, UWorld* world)
+	{
+		TActorIterator<AGEnemySpawner> spawner(world);
+		if (!world || !spawner)
+		{
+			UE_LOG(LogEnemySpawner, Warning, TEXT("wd.AI.SpawnBus: there is no enemy spawner on this map"));
+			return;
+		}
+
+		const int32 count = arguments.IsEmpty() ? 1 : FCString::Atoi(*arguments[0]);
+		spawner->SpawnBuses(FMath::Clamp(count, 1, spawnerMostBusesAtOnce));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs spawnBusCommand(
+		TEXT("wd.AI.SpawnBus"),
+		TEXT("Development, server only: puts BUS-IK on the road behind the player car. Usage: wd.AI.SpawnBus [count]."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SpawnBusesFromConsole));
+}
+#endif
 
 
 void AGEnemySpawner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -35,6 +64,7 @@ void AGEnemySpawner::BeginPlay()
 	if (spawnerData)
 	{
 		waves = spawnerData->waves;
+		busWaves = spawnerData->busWaves;
 		collectiveHp.SetNum(waves.Num());
 		maxCollectiveHp.SetNum(waves.Num());
 		spawnDistance = spawnerData->spawnDistance;
@@ -155,13 +185,34 @@ void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 			waveSize = waves.Last();
 		}
 	}
+	const int32 busCount = busCarClass && busWaves.IsValidIndex(actualIndex) ? FMath::Max(busWaves[actualIndex], 0) : 0;
+	const int32 total = waveSize + busCount;
 	for (int32 i =0; i< waveSize; i++)
 	{
-		SpawnEnemy(i, waveSize, actualIndex);
+		SpawnEnemy(enemyCarClass, i, total, actualIndex);
+	}
+
+	for (int32 i = 0; i < busCount; i++)
+	{
+		SpawnEnemy(busCarClass, waveSize + i, total, actualIndex);
 	}
 }
 
-void AGEnemySpawner::SpawnEnemy(int32 ind, int32 total, int32 waveIndex)
+void AGEnemySpawner::SpawnBuses(int32 count)
+{
+	if (!HasAuthority() || !busCarClass)
+	{
+		UE_LOG(LogEnemySpawner, Warning, TEXT("BUS-IK is spawned on the server, by a spawner that has its Bus Car Class set"));
+		return;
+	}
+
+	for (int32 i = 0; i < count; i++)
+	{
+		SpawnEnemy(busCarClass, i, count, INDEX_NONE);
+	}
+}
+
+void AGEnemySpawner::SpawnEnemy(TSubclassOf<AGNewCommoncar> carClass, int32 ind, int32 total, int32 waveIndex)
 {
 	if (total<1)
 	{
@@ -175,7 +226,13 @@ void AGEnemySpawner::SpawnEnemy(int32 ind, int32 total, int32 waveIndex)
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	TObjectPtr<AGNewCommoncar> enemy = GetWorld()->SpawnActor<AGNewCommoncar>(enemyCarClass, SpawnTransform, Params);
+	TObjectPtr<AGNewCommoncar> enemy = GetWorld()->SpawnActor<AGNewCommoncar>(carClass, SpawnTransform, Params);
+	if (waveIndex == INDEX_NONE)
+	{
+		enemy->myWaveNumber = 0;
+		return;
+	}
+
 	enemy->OnDamaged.AddDynamic(this, &AGEnemySpawner::HandleEnemyDamaged);
 	enemy->myWaveNumber = waveIndex;
 	collectiveHp[waveIndex] += enemy->GetMaxHp();

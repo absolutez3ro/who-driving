@@ -58,19 +58,34 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<USplineComponent> splineComponent;
 
+protected:
+	// One shot at the player car or its crew, by the combat numbers of the data asset. False when this car is done shooting for good.
+	bool FireShot();
+
+	// Starts the wait for the next shot.
+	virtual void StartShootDelay();
+
+	// The chase profile this car drives with.
+	virtual const FGChaseProfile& GetChaseProfile() const;
+
+	// Keeps pace with the player car and rams it. DriveAlongSpline stays available as the legacy driver.
+	FGChaseVehicleDriver chaseDriver;
+
 private:
+	// The sound of a shot that hit or missed, heard by every player.
+	void AnnounceShot(bool bHit);
+
 	void StopCar();
 	void DriveAlongSpline(float DeltaSeconds);
-	void StartShootDelay();
 	void SetPlayerRef();
 	bool TraceShot();
 	float allowedDistanceFromPlayer;
 
+	// Seconds between two shots.
 	float fireRate = 1;
 	float hitChance = 1;
 	float minDamage = 1;
 	float maxDamage = 1;
-	float hitRange=50000.0f;
 	TArray<float> weights;
 	TArray<FName> moduleNames[6];
 	FTimerHandle shootDelayHandle;
@@ -78,9 +93,6 @@ private:
 	TObjectPtr<USoundBase> missSound;
 	UPROPERTY(Transient)
 	TObjectPtr<AGPlayerCar> playerCarRef;
-
-	// Keeps pace with the player car and rams it. DriveAlongSpline stays available as the legacy driver.
-	FGChaseVehicleDriver chaseDriver;
 
 	// Seconds until the next search for the player car while there is none.
 	float playerSearchDelay = 0.0f;

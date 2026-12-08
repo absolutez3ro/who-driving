@@ -237,7 +237,18 @@ float FGChaseVehicleDriver::GetRoadGap(float fromDistance, float toDistance, flo
 
 void FGChaseVehicleDriver::Reset()
 {
+	IGChaseBrain* keptBrain = customBrain;
 	*this = FGChaseVehicleDriver();
+	customBrain = keptBrain;
+	if (customBrain)
+	{
+		customBrain->Reset();
+	}
+}
+
+void FGChaseVehicleDriver::SetBrain(IGChaseBrain* newBrain)
+{
+	customBrain = newBrain;
 }
 
 void FGChaseVehicleDriver::MeasureSteering(const AWheeledVehiclePawn& car)
@@ -488,6 +499,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	const FVector bodyUp = car.GetActorUpVector();
 	const float speed = movement->GetForwardSpeed();
 	const int32 wheelsOnGround = CountWheelsOnGround(*movement);
+	IGChaseBrain& activeBrain = customBrain ? *customBrain : static_cast<IGChaseBrain&>(brain);
 
 	// Road ahead: how much it turns, and whether an open road is about to end.
 	const float preview = FMath::Clamp(speed * previewTime, previewMinimum, previewMaximum);
@@ -522,7 +534,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 
 		// A car leaning back on the player car has braced for the touch: it takes one that is harder by the speed it comes back at.
 		const float ramSpeed = enemy->TakePlayerRam();
-		const float staggerSpeed = profile.StaggerSpeed + (brain.GetState() == EGChaseState::BrakeCheck ? profile.BrakeCheckSpeed : 0.0f);
+		const float staggerSpeed = profile.StaggerSpeed + activeBrain.GetBraceSpeed(profile);
 		if (profile.StaggerTime > 0.0f && ramSpeed >= staggerSpeed && !bWrecked)
 		{
 			UE_LOG(LogChase, Log, TEXT("%s is knocked out of control: rammed at %.0f cm/s"), *car.GetName(), ramSpeed);
@@ -580,7 +592,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 				: (flippedTime > crashFlippedDelay ? TEXT("rolled over") : TEXT("thrown into the air")));
 		bWrecked = true;
 		wreckTime = 0.0f;
-		brain.Reset();
+		activeBrain.Reset();
 
 		// The weight of the body is kept low while the car is driven so that a shove does not roll it. A wreck is to tumble.
 		if (auto* enemy = Cast<AGNewCommoncar>(&car))
@@ -644,10 +656,10 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	float followingLimit = MAX_flt;
 	if (coordinator)
 	{
-		report.bAttacking = brain.IsAttacking();
-		report.bFallingBack = brain.IsFallingBack();
-		report.bTakesTurns = profile.AttackStyle != EGChaseAttackStyle::RearShunt;
-		report.bWantsBlock = brain.WantsBlock(profile);
+		report.bAttacking = activeBrain.IsAttacking();
+		report.bFallingBack = activeBrain.IsFallingBack();
+		report.bTakesTurns = activeBrain.TakesTurns(profile);
+		report.bWantsBlock = activeBrain.WantsBlock(profile);
 
 		const FGChasePackSlot slot = coordinator->Report(car, report, profile);
 		situation.formationLane = slot.lane;
@@ -705,7 +717,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	}
 
 	// Damage taken beside the player car sends the car to the back.
-	const bool bOnTurn = brain.IsOnTurn();
+	const bool bOnTurn = activeBrain.IsOnTurn();
 	if (bOnTurn && !bWasOnTurn)
 	{
 		turnStartHealth = healthShare;
@@ -714,13 +726,11 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	bWasOnTurn = bOnTurn;
 	situation.bHurt = bOnTurn && profile.RetreatDamage > 0.0f && turnStartHealth - healthShare >= profile.RetreatDamage;
 
-	FGChaseCommand command = brain.Update(situation, profile, deltaTime, random);
+	FGChaseCommand command = activeBrain.Update(situation, profile, deltaTime, random);
 
 	// A parked car or a wreck ahead is driven around whatever the car is doing. A slow pack car ahead is driven around and
 	// a pack car beside this one is not driven into, unless the hit on the player car is already under way.
-	const EGChaseState state = brain.GetState();
-	const bool bCommitted = state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt
-		|| state == EGChaseState::Veer || state == EGChaseState::VeerExtreme;
+	const bool bCommitted = activeBrain.IsCommitted();
 	FGChaseDodge dodge;
 	bool bHemmedIn = false;
 	if (coordinator)
@@ -779,7 +789,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	float cornerLimit = GetCornerSpeedLimit(road, carDistance, FMath::Max(speed, 0.0f), profile.CornerGrip * cornerGripShare,
 		coordinator ? &coordinator->GetPlayerTrail() : nullptr);
 	// So does the car in front of it: it is there to be in the way, not to get away or to stop for every bend.
-	const bool bLeadsPlayer = brain.IsBlocking() && situation.lead > 0.0f && situation.lead < profile.BlockLead + profile.RowSpacing * blockTrustRows;
+	const bool bLeadsPlayer = activeBrain.IsBlocking() && situation.lead > 0.0f && situation.lead < profile.BlockLead + profile.RowSpacing * blockTrustRows;
 	if (FMath::Abs(situation.lead) < profile.ContactLength + levelMargin || bLeadsPlayer)
 	{
 		cornerLimit = FMath::Max(cornerLimit, situation.playerSpeed);
@@ -801,7 +811,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	{
 		UE_LOG(LogChase, Log, TEXT("%s was put back on the road: %s"), *car.GetName(),
 			leftBehindTime > leftBehindDelay ? TEXT("left behind") : (flippedTime > flippedDelay ? TEXT("off its wheels") : TEXT("stuck")));
-		brain.Reset();
+		activeBrain.Reset();
 		steering = 0.0f;
 		leftBehindTime = 0.0f;
 		stuckTime = 0.0f;

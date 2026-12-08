@@ -9,6 +9,9 @@
 //   surge=<km/h>    the player car speeds up and slows down by this much around every speed, like a driver who is not a robot (default 0)
 //   grip=<cm/s²>    sideways grip the player car slows down to in a bend (default 900; a bold human driver is nearer 1500)
 //   spawn           spawns the first enemy wave at once instead of waiting for a checkpoint
+//   bus=<count>     puts that many BUS-IK on the road at once
+//   nofail          the player car is kept in one piece and a lost race does not park the enemies; without it a run
+//                   ends when the enemies have shot the player car to pieces, as nobody repairs it here
 //   contacts        also logs every sudden change of a car's speed or spin (JOLT), and once what the car bodies are made of (BODY)
 //   quit            closes the game when the run is over
 
@@ -29,7 +32,9 @@
 #include "Containers/Ticker.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GGameState.h"
 #include "GPlayerCar.h"
+#include "GVehicleModuleComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/Parse.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
@@ -93,6 +98,8 @@ namespace
 		float time = 0.0f;
 		float nextLogTime = 0.0f;
 		bool bSpawnWave = false;
+		int32 busCount = 0;
+		bool bKeepRacing = false;
 		bool bQuitWhenDone = false;
 		bool bLogContacts = false;
 		bool bBodiesLogged = false;
@@ -167,7 +174,7 @@ namespace
 			const FString state = !bChase
 				? FString(TEXT("Legacy"))
 				: (driver.IsWrecked() ? FString(TEXT("Wrecked"))
-					: (driver.IsAwake() ? StaticEnum<EGChaseState>()->GetNameStringByValue(static_cast<int64>(driver.GetState())) : FString(TEXT("Parked"))));
+					: (driver.IsAwake() ? driver.GetBrain().GetStateName() : FString(TEXT("Parked"))));
 
 			// Heading against the road (degrees, right is positive), yaw rate (degrees a second) and speed across the road (m/s).
 			const FVector roadDirection = road.GetDirectionAtDistanceAlongSpline(carDistance, probeSpace).GetSafeNormal2D();
@@ -382,6 +389,25 @@ namespace
 			return true;
 		}
 
+		if (bKeepRacing)
+		{
+			if (AGGameState* gameState = liveWorld->GetGameState<AGGameState>())
+			{
+				gameState->RaceFinished = false;
+			}
+
+			if (const UGVehicleModuleComponent* modules = player->GetModuleComponent())
+			{
+				for (UGVehicleModule* module : modules->GetModules())
+				{
+					if (module && !module->IsFull())
+					{
+						module->ApplyRepairInShop();
+					}
+				}
+			}
+		}
+
 		const float previousTime = time;
 		time += liveWorld->GetDeltaSeconds();
 
@@ -400,11 +426,19 @@ namespace
 			return false;
 		}
 
-		if (bSpawnWave && previousTime < probeSpawnDelay && time >= probeSpawnDelay)
+		if ((bSpawnWave || busCount > 0) && previousTime < probeSpawnDelay && time >= probeSpawnDelay)
 		{
 			if (TActorIterator<AGEnemySpawner> spawnerIterator(liveWorld); spawnerIterator)
 			{
-				spawnerIterator->SpawnWave(0);
+				if (bSpawnWave)
+				{
+					spawnerIterator->SpawnWave(0);
+				}
+
+				if (busCount > 0)
+				{
+					spawnerIterator->SpawnBuses(busCount);
+				}
 			}
 		}
 
@@ -486,9 +520,17 @@ namespace
 			{
 				probe.cornerGrip = FMath::Max(probe.cornerGrip, 100.0f);
 			}
+			else if (FParse::Value(*argument, TEXT("bus="), probe.busCount))
+			{
+				probe.busCount = FMath::Max(probe.busCount, 0);
+			}
 			else if (argument.Equals(TEXT("spawn"), ESearchCase::IgnoreCase))
 			{
 				probe.bSpawnWave = true;
+			}
+			else if (argument.Equals(TEXT("nofail"), ESearchCase::IgnoreCase))
+			{
+				probe.bKeepRacing = true;
 			}
 			else if (argument.Equals(TEXT("quit"), ESearchCase::IgnoreCase))
 			{
@@ -520,7 +562,7 @@ namespace
 	FAutoConsoleCommandWithWorldAndArgs chaseProbeCommand(
 		TEXT("wd.AI.ChaseProbe"),
 		TEXT("Development: the player car drives itself along the road and every enemy car is logged. ")
-		TEXT("Usage: wd.AI.ChaseProbe <km/h> [<km/h> ...] [time=<seconds>] [weave=<metres>] [surge=<km/h>] [grip=<cm/s2>] [spawn] [contacts] [quit]. No speeds: stop."),
+		TEXT("Usage: wd.AI.ChaseProbe <km/h> [<km/h> ...] [time=<seconds>] [weave=<metres>] [surge=<km/h>] [grip=<cm/s2>] [spawn] [bus=<count>] [nofail] [contacts] [quit]. No speeds: stop."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunChaseProbe));
 }
 

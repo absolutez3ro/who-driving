@@ -33,6 +33,27 @@ public:
 
 	void Reset();
 
+	// Hands the decisions to another brain, for an enemy that does not ram. The driver does not own it:
+	// it has to outlive the driver or be taken back with SetBrain(nullptr). Without one the car rams.
+	void SetBrain(IGChaseBrain* newBrain);
+
+	// The brain that decides for this car.
+	const IGChaseBrain& GetBrain() const
+	{
+		if (customBrain)
+		{
+			return *customBrain;
+		}
+
+		return brain;
+	}
+
+	bool HasCustomBrain() const
+	{
+		return customBrain != nullptr;
+	}
+
+	// What the ramming brain is doing; Approach for a car that another brain decides for.
 	EGChaseState GetState() const
 	{
 		return brain.GetState();
@@ -109,6 +130,7 @@ private:
 	static float GetSteeringInput(const UChaosVehicleMovementComponent& movement, float lockShare);
 
 	FGChaseBrain brain;
+	IGChaseBrain* customBrain = nullptr;
 	FRandomStream random;
 	FGChaseSituation lastSituation;
 	FGChaseCommand lastCommand;
