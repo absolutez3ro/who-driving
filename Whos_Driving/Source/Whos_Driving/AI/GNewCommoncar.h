@@ -67,11 +67,11 @@ public:
 	{
 		return maxHp > 0.0f ? FMath::Clamp(currentHp / maxHp, 0.0f, 1.0f) : 0.0f;
 	}
+	float GetMaxHp() { return maxHp; }
+	int32 myWaveNumber;
 protected:
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type endPlayReason) override;
-	float GetMaxHp() { return maxHp; }
-	int32 myWaveNumber;
 	float maxHp = 1;
 	int32 normalEnemyDropMin = 0;
 	int32 normalEnemyDropMax = 0;
