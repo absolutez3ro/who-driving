@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@700;800&family=Sofia+Sans+Condensed:wght@600;700&display=block" rel="stylesheet">
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}svg{display:block}</style>
+</head>
+<body>
+<script type="module">
+import { ASSETS } from './manifest.js';
+const name = new URLSearchParams(location.search).get('asset');
+const asset = ASSETS.find((a) => a.name === name);
+document.body.innerHTML = asset ? asset.build() : `<p style="color:red">unknown asset ${name}</p>`;
+</script>
+</body>
+</html>
