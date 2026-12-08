@@ -166,16 +166,41 @@ void AGAIControllerCommonCar::BeginPlay()
 		UE_LOG(LogTemp, Error, TEXT("NO COMMON CAR DATA ASSET PROVIDED"));
 	}
 	SetPlayerRef();
-	StartShootDelay();
+
+	//if (AGNewCommoncar* enemy = Cast<AGNewCommoncar>(GetPawn()))
+	//{
+	//	if (enemy->bTutorialEnemy)
+	//	{
+	//		bTutorialAttack = true;
+	//		tutorialShotsRemaining = enemy->tutorialShotCount;
+	//		tutorialTargetModule = enemy->tutorialTargetModule;
+	//		tutorialDamage = enemy->tutorialDamage;
+	//		tutorialShotInterval = enemy->tutorialShotInterval;
+	//		StartTutorialAttack();
+	//	}
+	//	else
+	//	{
+	//		StartShootDelay();
+	//	}
+	//}
+	//StartShootDelay();
 }
 
 void AGAIControllerCommonCar::SetPlayerRef()
 {
 	AActor* foundCar = UGameplayStatics::GetActorOfClass(GetWorld(), AGPlayerCar::StaticClass());
-
-	playerCarRef = Cast<AGPlayerCar>(foundCar);
+	// 3. Cast to your specific type
+	AGPlayerCar* carReference = Cast<AGPlayerCar>(foundCar);
 	playerSearchDelay = 0.5f;
 
+	if (carReference)
+	{
+		playerCarRef = carReference;
+	}
+	else
+	{
+		//UE_LOG(LogTemp, Error, TEXT("Found Actor: %s"), *carReference->GetName());
+	}
 	playerCharacters.Empty();
 	TArray<AActor*> foundPlayers;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AWhos_DrivingCharacter::StaticClass(), foundPlayers);
@@ -192,6 +217,10 @@ void AGAIControllerCommonCar::SetPlayerRef()
 void AGAIControllerCommonCar::Tick(float deltaSeconds)
 {
 	Super::Tick(deltaSeconds);
+	if (bTutorialAttack)
+	{
+		return;
+	}
 	AWheeledVehiclePawn* car = Cast<AWheeledVehiclePawn>(GetPawn());
 	if (!HasAuthority() || !car || !car->GetVehicleMovementComponent())
 	{
@@ -279,6 +308,33 @@ void AGAIControllerCommonCar::StopCar()
 	}
 }
 
+void AGAIControllerCommonCar::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	SetPlayerRef();
+	AGNewCommoncar* Enemy = Cast<AGNewCommoncar>(InPawn);
+
+	if (!Enemy->bTutorialEnemy)
+	{
+		StartShootDelay();
+		return;
+	}
+
+	bTutorialAttack = true;
+
+	tutorialShotsRemaining = Enemy->tutorialShotCount;
+	tutorialTargetModule = Enemy->tutorialTargetModule;
+	tutorialDamage = Enemy->tutorialDamage;
+	tutorialShotInterval = Enemy->tutorialShotInterval;
+
+	UE_LOG(LogTemp, Warning,
+		TEXT("Tutorial attack initialized. Shots: %d, Module: %s"),
+		tutorialShotsRemaining,
+		*tutorialTargetModule.ToString());
+
+	StartTutorialAttack();
+}
+
 bool AGAIControllerCommonCar::TraceShot()
 {
 	AWheeledVehiclePawn* Vehicle = Cast<AWheeledVehiclePawn>(GetPawn());
@@ -297,12 +353,56 @@ bool AGAIControllerCommonCar::TraceShot()
 	return bHit;
 }
 
+void AGAIControllerCommonCar::StartTutorialAttack()
+{
+	if (!bTutorialAttack || tutorialShotsRemaining <= 0)
+	{
+		return;
+	}
+
+	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::TutorialShoot, tutorialShotInterval, false);
+}
+
+void AGAIControllerCommonCar::TutorialShoot()
+{
+	if (!bTutorialAttack || tutorialShotsRemaining <= 0)
+	{
+		return;
+	}
+
+	if (!IsValid(playerCarRef))
+	{
+		SetPlayerRef();
+
+		if (!IsValid(playerCarRef))
+		{
+			UE_LOG(LogTemp, Error,
+				TEXT("TutorialShoot: Player car is invalid"));
+
+			StartTutorialAttack();
+			return;
+		}
+	}
+
+	const FGVehicleModuleState doorState = playerCarRef->GetModuleDamageState(tutorialTargetModule);
+	if (doorState.currentHP > 0.0f)
+	{
+		playerCarRef->DamageModule(tutorialTargetModule, tutorialDamage);
+		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("Tutorial enemy shoots"));
+	}
+	tutorialShotsRemaining--;
+	if (tutorialShotsRemaining > 0)
+	{
+		StartTutorialAttack();
+	}
+}
+
 void AGAIControllerCommonCar::StartShootDelay()
 {
 	// Define your range, e.g., between 0.5s and 1.5s
 	const float randomDelay = FMath::RandRange(0.0f, 3.0f) + fireRate;
 	UE_LOG(LogTemp, Log, TEXT("shot timer started"));
-	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::Shoot, randomDelay, false);
+	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::Shoot, 1.0f, false);
 }
 
 void AGAIControllerCommonCar::Shoot_Implementation()
@@ -369,7 +469,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 
 	if (visibleTargets.Num() == 0)
 	{
-		UE_LOG(LogTemp, Log, TEXT("No visible player targets"));
+		UE_LOG(LogTemp, Log, TEXT("[Enemy] No visible player targets"));
 		StartShootDelay();
 		return;
 	}
@@ -380,7 +480,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 
 	if (FMath::RandRange(0.0f, 1.0f) > hitChance)
 	{
-		UE_LOG(LogTemp, Log, TEXT("Missed"));
+		UE_LOG(LogTemp, Log, TEXT("[Enemy] Missed"));
 
 		if (AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(GetPawn()))
 		{
@@ -474,7 +574,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 			UE_LOG(
 				LogTemp,
 				Log,
-				TEXT("Hit module %s, damage: %f"),
+				TEXT("[Enemy] Hit module %s, damage: %f"),
 				*targetedModule.ToString(),
 				damage
 			);

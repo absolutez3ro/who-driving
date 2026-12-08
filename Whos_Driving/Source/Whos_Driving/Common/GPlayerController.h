@@ -39,6 +39,7 @@ enum class EGCombatAction : uint8
 };
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FOnSkillCheck, FName, moduleId);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillCheckSuccess);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnPlayerWeaponAmmoChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGOnPlayerHealthChanged, float, health, float, maxHealth);
 
@@ -150,6 +151,8 @@ public:
 	bool pauseToggled=false;
 	UPROPERTY()
 	FOnSkillCheck OnSkillCheck;
+	UPROPERTY(BlueprintAssignable)
+	FOnSkillCheckSuccess OnSkillCheckSuccess;
 	// Fires when the ammunition in the hands changes, including another weapon or another character.
 	UPROPERTY(BlueprintAssignable, Category = "Combat|UI")
 	FGOnPlayerWeaponAmmoChanged OnWeaponAmmoChanged;
@@ -157,15 +160,24 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Combat|UI")
 	FGOnPlayerHealthChanged OnHealthChanged;
 
-	UFUNCTION(Exec)
-	void ExecSetMasterVolume(float newVolume);
-	UFUNCTION(Exec)
-	void ExecSetMusicVolume(float newVolume);
-	UFUNCTION(Exec)
-	void ExecSetSFXVolume(float newVolume);
-
 	UFUNCTION(Client, reliable, BlueprintCallable)
 	void LeaveRace();
+
+	void DisableCarInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+	void EnableCarInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+	void DisableGameplayInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+	void EnableGameplayInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+
+	UFUNCTION()
+	void HandleTutorialStarted();
+	UFUNCTION()
+	void HandleSecondTutorialStep();
+	UFUNCTION()
+	void HandleThirdTutorialStep();
+	UFUNCTION()
+	void HandleFinishTutorialStep();
+
+	UGVehicleCombatComponent* GetOwnedCombat() const;
 protected:
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type endPlayReason) override;
@@ -335,7 +347,8 @@ private:
 	bool bKnockedOut = false;
 	// The character whose ammunition and health OnWeaponAmmoChanged and OnHealthChanged report.
 	TWeakObjectPtr<UGVehicleCombatComponent> combatSource;
-	UGVehicleCombatComponent* GetOwnedCombat() const;
 	TWeakObjectPtr<AWhos_DrivingCharacter> reviveTarget;
 	FTimerHandle reviveTimer;
+	bool bForceVehicleInputDisable = false;
+	bool bForceFireInputDisable = false;
 };

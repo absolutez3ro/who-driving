@@ -5,6 +5,7 @@
 #include "GGIWhosDriving.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/GameUserSettings.h"
+#include "GSaveGameGameplay.h"
 
 void UGSaveFileManager::LoadGameSettingsData()
 {
@@ -63,6 +64,26 @@ void UGSaveFileManager::ApplySaveSettingsData()
 void UGSaveFileManager::Initialize(FSubsystemCollectionBase& Collection)
 {
 	LoadGameSettingsData();
+	LoadGameGameplayData();
+}
+
+void UGSaveFileManager::LoadGameGameplayData()
+{
+	if (UGameplayStatics::DoesSaveGameExist(gameplaySaveSlot, 0))
+	{
+		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, TEXT("Gameplay Save exist"));
+		gameplaySave = Cast<UGSaveGameGameplay>(UGameplayStatics::LoadGameFromSlot(gameplaySaveSlot, 0));
+	}
+	else
+	{
+		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, TEXT("Gameplay Save doesn't exist"));
+		gameplaySave = Cast<UGSaveGameGameplay>(UGameplayStatics::CreateSaveGameObject(UGSaveGameGameplay::StaticClass()));
+	}
+
+	if (UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance()))
+	{
+		GI->SetFirstLaunchFlag(gameplaySave->bIsFirstLaunch);
+	}
 }
 
 void UGSaveFileManager::SetFullScreen(TEnumAsByte<EWindowMode::Type> newMode)

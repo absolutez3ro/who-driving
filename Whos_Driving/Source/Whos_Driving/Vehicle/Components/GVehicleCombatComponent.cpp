@@ -427,6 +427,7 @@ void UGVehicleCombatComponent::SeatChanged()
 		OnRep_Loadout();
 	}
 	RefreshPresentation();
+	OnSeatChanged.Broadcast();
 }
 
 bool UGVehicleCombatComponent::CanFire() const

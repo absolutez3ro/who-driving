@@ -122,6 +122,20 @@ public:
 	TObjectPtr<UGEconomicDataAsset> levelsDataSingle;
 	TObjectPtr<UGEconomicDataAsset> levelsData;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bIsTutorial = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bUseRaceTimer = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bUseSafeTimer = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game Rules")
+	bool bCollarControlledByTutorial = false;
+
+	UFUNCTION(BlueprintCallable)
+	void ActivateTutorialCollar();
 protected:
 	void SpawnSpawner();
 	void BeginPlay() override;

@@ -55,7 +55,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEnemyBaseDataAsset> baseDataSingle;
 	TObjectPtr<UGEnemyBaseDataAsset> baseData;
-
 	bool HasRecentPlayerContact(const AActor& player) const;
 	bool HasLandedRam(const AActor& player) const;
 
@@ -72,6 +71,20 @@ public:
 	}
 	float GetMaxHp() { return maxHp; }
 	int32 myWaveNumber;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	bool bTutorialEnemy = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	FName tutorialTargetModule = FName("partDoor0");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	int32 tutorialShotCount = 5;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	float tutorialShotInterval = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	float tutorialDamage = 10.0f;
 protected:
 	void BeginPlay() override;
 	void EndPlay(const EEndPlayReason::Type endPlayReason) override;

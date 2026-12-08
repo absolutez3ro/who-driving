@@ -26,6 +26,7 @@ struct FGVehicleModuleState;
 class USoundMix;
 class USoundClass;
 class USoundBase;
+class UGMonologueSubsystem;
 
 UENUM(BlueprintType)
 enum class ESessionType : uint8
@@ -110,7 +111,19 @@ public:
 	void OnRep_SinglePlayer();
 	UFUNCTION(BlueprintPure)
 	UGSaveFileManager* GetSaveManager() const;
+	UFUNCTION(BlueprintPure)
 	UGAudioManagerSubsystem* GetAudioManager() const;
+	UFUNCTION(BlueprintPure)
+	UGMonologueSubsystem* GetMonologueManager() const;
+
+	void SetFirstLaunchFlag(bool bFlag)
+	{
+		bIsFirstLaunch = bFlag;
+	}
+	bool GetFirstLauchFlag() const
+	{
+		return bIsFirstLaunch;
+	}
 protected:
 	void SaveCarData(TArray<FGVehicleModuleState>& moduleStates, float currentHealth, float baseHealth);
 	FCarData carData;
@@ -162,6 +175,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Leave")
 	TSoftObjectPtr<UWorld> mainMenuLevel;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	bool bIsFirstLaunch = true;
 private:
 	bool currentlyLeavingSession = false;
 	bool IsSteamClientRunning() const;

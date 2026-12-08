@@ -1,0 +1,99 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GTutorialManager.generated.h"
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStarted);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep2);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep3);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFinishStep);
+
+class UGMonologueDataAsset;
+class AGPlayerController;
+class AGPlayerCar;
+class AGNewCommoncar;
+
+UENUM(BlueprintType)
+enum class ETutorialStep : uint8
+{
+	None,
+	WASDControls,
+	ChangeSeating,
+	EnemyKill,
+	DoorRepair,
+	Finish
+};
+
+
+UCLASS()
+class WHOS_DRIVING_API AGTutorialManager : public AActor
+{
+	GENERATED_BODY()
+	
+public:	
+	AGTutorialManager();
+
+	UFUNCTION()
+	void HandleMonologueFinished();
+	UFUNCTION()
+	void HandleCheckpoint(int32 checkpointIndex);
+	UFUNCTION()
+	void HandleSeatChanged();
+	UFUNCTION()
+	void HandleTutorialEnemyDeath(int32 scrapPrice);
+	UFUNCTION()
+	void HandleSkillcheckSuccess();
+
+	UPROPERTY(BlueprintAssignable)
+	FOnTutorialStarted OnTutorialStarted;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnStep2 OnStep2;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnStep3 OnStep3;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnFinishStep OnFinishStep;
+
+protected:
+	void BeginPlay() override;
+	void StartFirstMonologue();
+	void StartNewMonologue();
+	void StartNewStep(ETutorialStep newStep);
+	void SubscribeOnDelegates();
+	
+	void SpawnTutorialEnemy();
+
+protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>> tutorialSteps; 
+	TObjectPtr<UGMonologueDataAsset> currentMonologue = nullptr;
+	int32 currentStepIndex = 0;
+	ETutorialStep currentStep = ETutorialStep::None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Enemy")
+	TSubclassOf<AGNewCommoncar> tutorialEnemyClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	FName tutorialModule;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	int32 tutorialEnemyShots = 2;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	float tutorialEnemyDamage = 10.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	float tutorialShotsInterval = 1.5f;
+
+	TObjectPtr<AGNewCommoncar> tutorialEnemy;
+	FTimerHandle enemyTimer;
+
+private:
+	void NextStep();
+	TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* GetPairByIndex(TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>& map, int32 index);
+};

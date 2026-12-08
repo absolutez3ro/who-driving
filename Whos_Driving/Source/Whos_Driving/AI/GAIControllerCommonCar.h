@@ -28,6 +28,7 @@ class WHOS_DRIVING_API AGAIControllerCommonCar : public AAIController
 public:
 	void BeginPlay() override;
 	void Tick(float deltaSeconds) override;
+	void OnPossess(APawn* InPawn) override;
 
 	UFUNCTION(Server, Reliable)
 	void Shoot();
@@ -103,5 +104,14 @@ private:
 	float catchUpModificator = 0.1f;
 	float playerSpeedThershhold = 10.0f;
 	bool followPlayer = false;
+
+	bool bTutorialAttack = false;
+	int32 tutorialShotsRemaining = 0;
+	FName tutorialTargetModule = NAME_None;
+	float tutorialDamage = 10.0f;
+	float tutorialShotInterval = 1.5f;
+	
+	void StartTutorialAttack();
+	void TutorialShoot();
 };
 

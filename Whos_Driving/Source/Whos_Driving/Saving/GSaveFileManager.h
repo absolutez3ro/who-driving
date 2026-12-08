@@ -10,6 +10,7 @@
 #include "GSaveFileManager.generated.h"
 
 class AGPlayerController;
+class UGSaveGameGameplay;
 UCLASS(BlueprintType)
 class WHOS_DRIVING_API UGSaveFileManager : public UGameInstanceSubsystem
 {
@@ -19,6 +20,10 @@ public:
 	TObjectPtr<UGSaveGameSettings> gameSettings;
 	UPROPERTY(BlueprintReadWrite, Category = "save")
 	FString gameSettingsSlot = "GameSettings";
+	UPROPERTY(Transient, BlueprintReadWrite, Category = "save")
+	TObjectPtr<UGSaveGameGameplay> gameplaySave;
+	UPROPERTY(BlueprintReadWrite, Category = "save")
+	FString gameplaySaveSlot = "GameGameplay";
 	UFUNCTION(BlueprintCallable, Category = "save")
 	void ApplySaveSettingsData();
 	void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -40,5 +45,7 @@ public:
 private:
 	void LoadGameSettingsData();
 	void SaveGameSettingsData();
+	void LoadGameGameplayData();
+	void SaveGameGameplayData();
 
 };

@@ -15,6 +15,7 @@
 #include "GVehicleModuleComponent.h"
 #include "Widgets/SViewport.h"
 #include "GAudioManagerSubsystem.h"
+#include "GMonologueSubsystem.h"
 
 
 
@@ -940,8 +941,13 @@ UGAudioManagerSubsystem* UGGIWhosDriving::GetAudioManager() const
 	return GetSubsystem<UGAudioManagerSubsystem>();
 }
 
-
 void UGGIWhosDriving::OnRep_SinglePlayer()
 {
 	LoadEconomicData();
 }
+
+UGMonologueSubsystem* UGGIWhosDriving::GetMonologueManager() const
+{
+	return GetSubsystem<UGMonologueSubsystem>();
+}
+

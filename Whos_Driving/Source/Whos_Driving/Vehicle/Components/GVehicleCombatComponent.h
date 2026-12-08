@@ -18,6 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnWeaponAmmoChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthUpdate, float, health, float, maxHealth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnZeroHealth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRevive);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSeatChanged);
 
 USTRUCT(BlueprintType)
 struct FGVehicleWindowState
@@ -157,6 +158,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Combat|Health")
 	FOnRevive OnRevive;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnSeatChanged OnSeatChanged;
 
 	// Weapon order matches AGPlayerController::weaponSelectActions.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Loadout")
