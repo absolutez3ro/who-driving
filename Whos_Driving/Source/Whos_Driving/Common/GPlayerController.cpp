@@ -1107,33 +1107,55 @@ void AGPlayerController::LeaveRace_Implementation()
 }
 
 
-void AGPlayerController::DisableCarInput()
+void AGPlayerController::DisableCarInput(UEnhancedInputLocalPlayerSubsystem* subsystem)
 {
-	ULocalPlayer* localPlayer = GetLocalPlayer();
-	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	if (vehicleMappingContext)
 	{
-		if (vehicleMappingContext)
-		{
-			subsystem->RemoveMappingContext(vehicleMappingContext);
-		}
+		subsystem->RemoveMappingContext(vehicleMappingContext);
 	}
 }
 
-void AGPlayerController::EnableCarInput()
+void AGPlayerController::EnableCarInput(UEnhancedInputLocalPlayerSubsystem* subsystem)
+{
+	if (vehicleMappingContext)
+	{
+		subsystem->AddMappingContext(vehicleMappingContext, 0);
+	}
+}
+
+void AGPlayerController::DisableGameplayInput(UEnhancedInputLocalPlayerSubsystem* subsystem)
+{
+	if (gameplayMappingContext)
+	{
+		subsystem->RemoveMappingContext(gameplayMappingContext);
+	}
+}
+
+void AGPlayerController::EnableGameplayInput(UEnhancedInputLocalPlayerSubsystem* subsystem)
+{
+	if (gameplayMappingContext)
+	{
+		subsystem->AddMappingContext(gameplayMappingContext, 2);
+	}
+}
+
+void AGPlayerController::HandleTutorialStarted()
 {
 	ULocalPlayer* localPlayer = GetLocalPlayer();
 	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
 	{
-		if (vehicleMappingContext)
-		{
-			subsystem->AddMappingContext(vehicleMappingContext, 0);
-		}
+		DisableGameplayInput(subsystem);
 	}
 }
 
 void AGPlayerController::HandleSecondTutorialStep()
 {
-	DisableCarInput();
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		DisableCarInput(subsystem);
+		EnableGameplayInput(subsystem);
+	}
 	bForceVehicleInputDisable = true;
 }
 

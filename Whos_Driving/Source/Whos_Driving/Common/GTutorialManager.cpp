@@ -24,6 +24,7 @@ void AGTutorialManager::BeginPlay()
 void AGTutorialManager::StartFirstMonologue()
 {
 	SubscribeOnDelegates();
+	OnTutorialStarted.Broadcast();
 	currentStep = ETutorialStep::WASDControls;
 	if (UGMonologueSubsystem* monologueManager = GetGameInstance()->GetSubsystem<UGMonologueSubsystem>())
 	{
@@ -49,6 +50,7 @@ void AGTutorialManager::SubscribeOnDelegates()
 	}
 
 	AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+	OnTutorialStarted.AddDynamic(pc, &AGPlayerController::HandleTutorialStarted);
 	OnStep2.AddDynamic(pc, &AGPlayerController::HandleSecondTutorialStep);
 
 	AActor* actor = UGameplayStatics::GetActorOfClass(this, AGPlayerCar::StaticClass());
@@ -79,7 +81,6 @@ void AGTutorialManager::StartNewMonologue()
 
 void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 {
-	//AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
 	switch (newStep)
 	{
 		case ETutorialStep::ChangeSeating:
@@ -87,6 +88,9 @@ void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 			OnStep2.Broadcast();
 			break;
 		}
+		case ETutorialStep::EnemyKill:
+			GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("ENEMY KILL STEP"));
+			break;
 		default:
 			break;
 	}
@@ -117,7 +121,14 @@ void AGTutorialManager::HandleSeatChanged()
 {
 	if (currentStep == ETutorialStep::ChangeSeating)
 	{
-		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("SEAT IS CHANGED"));
+		currentStepIndex++;
+		if (TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* pair = GetPairByIndex(tutorialSteps, currentStepIndex))
+		{
+			currentStep = pair->Key;
+			currentMonologue = pair->Value;
+			StartNewMonologue();
+			StartNewStep(currentStep);
+		}
 	}
 }
 

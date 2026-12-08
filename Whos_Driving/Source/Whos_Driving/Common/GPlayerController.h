@@ -156,8 +156,13 @@ public:
 	UFUNCTION(Client, reliable, BlueprintCallable)
 	void LeaveRace();
 
-	void DisableCarInput();
-	void EnableCarInput();
+	void DisableCarInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+	void EnableCarInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+	void DisableGameplayInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+	void EnableGameplayInput(UEnhancedInputLocalPlayerSubsystem* subsystem);
+
+	UFUNCTION()
+	void HandleTutorialStarted();
 
 	UFUNCTION()
 	void HandleSecondTutorialStep();

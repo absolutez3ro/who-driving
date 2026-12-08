@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "GTutorialManager.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStarted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep2);
 
 class UGMonologueDataAsset;
@@ -36,6 +37,9 @@ public:
 	void HandleCheckpoint(int32 checkpointIndex);
 	UFUNCTION()
 	void HandleSeatChanged();
+
+	UPROPERTY(BlueprintAssignable)
+	FOnTutorialStarted OnTutorialStarted;
 
 	UPROPERTY(BlueprintAssignable)
 	FOnStep2 OnStep2;
