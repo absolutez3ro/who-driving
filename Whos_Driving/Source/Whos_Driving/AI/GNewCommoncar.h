@@ -54,6 +54,12 @@ public:
 	bool HasRecentPlayerContact(const AActor& player) const;
 	bool HasLandedRam(const AActor& player) const;
 
+	// Speed, cm/s, of the hardest ram by the player car since the last call; 0 when it has not driven into this car.
+	float TakePlayerRam();
+
+	// Puts the weight of the body back where the vehicle setup has it; see UGEnemyBaseDataAsset::CenterOfMassDrop.
+	void RestoreCenterOfMass();
+
 	// Health left, 0..1 of full health.
 	float GetHealthShare() const
 	{
@@ -61,6 +67,7 @@ public:
 	}
 protected:
 	void BeginPlay() override;
+	void EndPlay(const EEndPlayReason::Type endPlayReason) override;
 	int32 indexInWave=-1;
 	float maxHp = 1;
 	int32 normalEnemyDropMin = 0;
@@ -72,7 +79,15 @@ private:
 	void OnChassisHit(UPrimitiveComponent* hitComponent, AActor* otherActor, UPrimitiveComponent* otherComponent,
 		FVector normalImpulse, const FHitResult& hit);
 
+	void OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed);
+
 	TWeakObjectPtr<AActor> lastContactCar;
 	double lastContactTime = -1.0;
 	bool bLandedRam = false;
+
+	FDelegateHandle rammedHandle;
+	float playerRamSpeed = 0.0f;
+
+	// How far the centre of mass is moved down right now, cm.
+	float centerOfMassDrop = 0.0f;
 };

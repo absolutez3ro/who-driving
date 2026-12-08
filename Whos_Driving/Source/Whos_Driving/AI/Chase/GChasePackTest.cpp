@@ -29,6 +29,7 @@ namespace
 		float lead = 0.0f;
 		float across = 0.0f;
 		bool bFallingBack = false;
+		bool bWantsBlock = false;
 		FGChasePackSlot slot;
 	};
 
@@ -40,6 +41,7 @@ namespace
 		TArray<FGChasePackTestCar> cars;
 		double time = 0.0;
 		int32 maxFlankers = testMaxFlankers;
+		int32 maxBlockers = 0;
 
 		// Every car reports twice, so that each slot reflects what the others have just reported.
 		void Report()
@@ -50,7 +52,8 @@ namespace
 				{
 					FGChasePackReport report = MakePackReport(cars[index].lead, cars[index].across);
 					report.bFallingBack = cars[index].bFallingBack;
-					cars[index].slot = pack.Report(static_cast<uint32>(index + 1), report, profile, time, testMaxAttackers, maxFlankers);
+					report.bWantsBlock = cars[index].bWantsBlock;
+					cars[index].slot = pack.Report(static_cast<uint32>(index + 1), report, profile, time, testMaxAttackers, maxFlankers, maxBlockers);
 				}
 			}
 		}
@@ -401,6 +404,100 @@ bool FGChasePackTrafficTest::RunTest(const FString& parameters)
 
 	TestTrue(TEXT("A place among the cars is not free"), !close.IsSpotFree(9, -1000.0f, 100.0f, 700.0f));
 	TestTrue(TEXT("...a place far behind them is"), close.IsSpotFree(9, -7000.0f, 0.0f, 700.0f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGChasePackBlockTest, "WhosDriving.AI.Chase.PackBlock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGChasePackBlockTest::RunTest(const FString& parameters)
+{
+	// A car on each side of the player car and one waiting behind each: cars 0 and 2 on the right, 1 and 3 on the left.
+	FGChasePackTestChase chase;
+	chase.maxBlockers = 1;
+	const FGChaseProfile& profile = chase.profile;
+	const float front = profile.HoldLead;
+	const float second = profile.HoldLead - profile.RowSpacing;
+	const float lane = profile.LaneSpacing;
+	const float beside = profile.SideClearance;
+	const float outside = profile.SideClearance + profile.LaneSpacing;
+	TArray<FGChasePackTestCar>& cars = chase.cars;
+
+	cars.SetNum(4);
+	chase.Place(0, front, lane);
+	chase.Place(1, front, -lane);
+	chase.Place(2, second, lane);
+	chase.Place(3, second, -lane);
+	chase.Report();
+	chase.Place(0, profile.FlankLead, beside);
+	chase.Place(1, profile.FlankLead, -beside);
+	chase.Place(2, front, lane);
+	chase.Place(3, front, -lane);
+	chase.Advance();
+	TestTrue(TEXT("Nobody is sent ahead of the player car unasked"),
+		!cars[0].slot.bBlocks && !cars[1].slot.bBlocks && !cars[2].slot.bBlocks && !cars[3].slot.bBlocks);
+
+	// Both cars beside the player car have had their time there.
+	cars[0].bWantsBlock = true;
+	cars[1].bWantsBlock = true;
+	chase.Advance();
+	TestTrue(TEXT("A car that has had its time beside the player car gets the place ahead of it, one car at a time"),
+		cars[0].slot.bBlocks != cars[1].slot.bBlocks);
+
+	const int32 blocker = cars[0].slot.bBlocks ? 0 : 1;
+	const int32 flanker = 1 - blocker;
+	const int32 relief = blocker + 2;
+	const float blockerSide = blocker == 0 ? 1.0f : -1.0f;
+	TestEqual(TEXT("...and gives its side up"), cars[blocker].slot.flankSide, 0.0f);
+	TestEqual(TEXT("...to the car that waited behind it"), cars[relief].slot.flankSide, blockerSide);
+	TestEqual(TEXT("The other car stays beside the player car"), cars[flanker].slot.flankSide, -blockerSide);
+
+	// The car is in its place ahead, the next one beside the player car.
+	chase.Place(blocker, profile.BlockLead, 0.0f);
+	chase.Place(relief, profile.FlankLead, blockerSide * beside);
+	chase.Advance();
+	TestTrue(TEXT("The car in front keeps its place"), cars[blocker].slot.bBlocks && cars[blocker].slot.row == 0);
+	TestTrue(TEXT("...from where it may lean on the player car"), cars[blocker].slot.bHasAttackSlot);
+	TestTrue(TEXT("...while nobody else is sent there"), !cars[flanker].slot.bBlocks && !cars[relief].slot.bBlocks);
+
+	// Its time is up: it starts for the back of the pack.
+	chase.Place(blocker, profile.BlockLead, blockerSide * outside, true);
+	chase.Advance();
+	TestFalse(TEXT("A car that falls back gives the place ahead up"), cars[blocker].slot.bBlocks);
+	TestTrue(TEXT("...to the next car that has had its time beside the player car"), cars[flanker].slot.bBlocks);
+
+	// A car that gets clean away from the player car.
+	chase.Place(flanker, profile.EngageRangeAhead + 500.0f, 0.0f);
+	cars[flanker].bWantsBlock = false;
+	chase.Advance();
+	TestFalse(TEXT("A car that has left the player car far behind loses the place"), cars[flanker].slot.bBlocks);
+
+	// Two cars are ahead of the player car already, a third is beside it and has had its time there.
+	FGChasePackTestChase ahead;
+	ahead.cars.SetNum(3);
+	ahead.Place(0, front, lane);
+	ahead.Place(1, 2500.0f, -lane);
+	ahead.Place(2, 1800.0f, lane);
+	ahead.Report();
+	ahead.Place(0, profile.FlankLead, beside);
+	ahead.cars[0].bWantsBlock = true;
+	ahead.Advance();
+	TestTrue(TEXT("With no car allowed in front nobody is sent there"),
+		!ahead.cars[0].slot.bBlocks && !ahead.cars[1].slot.bBlocks && !ahead.cars[2].slot.bBlocks);
+	TestEqual(TEXT("...and the car beside the player car keeps its side"), ahead.cars[0].slot.flankSide, 1.0f);
+
+	ahead.maxBlockers = 1;
+	ahead.Advance();
+	TestTrue(TEXT("Of the cars ahead of the player car the nearest takes the place in front"),
+		ahead.cars[2].slot.bBlocks && !ahead.cars[1].slot.bBlocks);
+	TestTrue(TEXT("...before a car that would have to pass the player car for it"),
+		!ahead.cars[0].slot.bBlocks && ahead.cars[0].slot.flankSide == 1.0f);
+
+	ahead.maxBlockers = 2;
+	ahead.Advance();
+	TestTrue(TEXT("With two cars allowed in front the second queues ahead of the first"),
+		ahead.cars[1].slot.bBlocks && ahead.cars[1].slot.row == 1 && ahead.cars[2].slot.row == 0);
+	TestTrue(TEXT("...and only the first may lean on the player car"), ahead.cars[2].slot.bHasAttackSlot && !ahead.cars[1].slot.bHasAttackSlot);
 	return true;
 }
 

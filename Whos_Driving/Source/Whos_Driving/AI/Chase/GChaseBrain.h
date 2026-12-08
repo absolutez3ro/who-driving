@@ -31,6 +31,15 @@ public:
 		return state == EGChaseState::FallBack;
 	}
 
+	// True while the car is ahead of the player car to be in its way, or on its way there.
+	bool IsBlocking() const
+	{
+		return state == EGChaseState::Block || state == EGChaseState::BrakeCheck;
+	}
+
+	// True once the car has been beside the player car long enough to move ahead of it.
+	bool WantsBlock(const FGChaseProfile& profile) const;
+
 	// 1 when the car works on the right side of the player car, -1 on the left, 0 when it has no side.
 	float GetAttackSide() const
 	{
@@ -62,6 +71,9 @@ private:
 	// The car is out of its column for a turn beside the player car, and for how long.
 	bool bOnTurn = false;
 	float turnTime = 0.0f;
+
+	// Seconds spent ahead of the player car during a turn in front of it.
+	float aheadTime = 0.0f;
 
 	// Contact flickers from frame to frame, so a touch is remembered for a moment.
 	float recentContactTimer = 0.0f;

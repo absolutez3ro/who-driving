@@ -9,8 +9,37 @@
 #include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 #include "GGameState.h"
+#include "HAL/IConsoleManager.h"
+#include "Physics/PhysicsInterfaceCore.h"
+#include "PhysicsEngine/BodyInstance.h"
+#include "Vehicle/Collision/GCarContactSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogChaseImpact, Log, All);
+
+namespace
+{
+	TAutoConsoleVariable<float> centerOfMassDropVariable(
+		TEXT("wd.Car.EnemyCenterOfMassDrop"), -1.0f,
+		TEXT("How far, cm, the centre of mass of enemy cars spawned from now on is moved down. Negative: as their data asset says."));
+
+	// Moves the centre of mass of a car body down by drop centimetres (up when negative); its mass and inertia stay as the vehicle setup made them.
+	void LowerCenterOfMass(const USkeletalMeshComponent& mesh, float drop)
+	{
+		const FBodyInstance* body = mesh.GetBodyInstance();
+		if (!body || FMath::IsNearlyZero(drop) || !FPhysicsInterface::IsValid(body->GetPhysicsActor()))
+		{
+			return;
+		}
+
+		const FVector down = body->GetUnrealWorldTransform().InverseTransformVectorNoScale(-mesh.GetUpVector());
+		FPhysicsCommand::ExecuteWrite(body->GetPhysicsActor(), [&](const FPhysicsActorHandle& actor)
+		{
+			FTransform center = FPhysicsInterface::GetComTransformLocal_AssumesLocked(actor);
+			center.AddToTranslation(down * drop);
+			FPhysicsInterface::SetComLocalPose_AssumesLocked(actor, center);
+		});
+	}
+}
 
 
 // Called when the game starts or when spawned
@@ -46,13 +75,61 @@ void AGNewCommoncar::BeginPlay()
 	}
 
 	GetMesh()->SetUseCCD(true);
+	const float wantedDrop = centerOfMassDropVariable.GetValueOnGameThread();
+	centerOfMassDrop = FMath::Max(wantedDrop >= 0.0f ? wantedDrop : baseData->CenterOfMassDrop, 0.0f);
+	LowerCenterOfMass(*GetMesh(), centerOfMassDrop);
+	UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this);
+	if (contacts)
+	{
+		contacts->RegisterCar(*GetMesh(), false);
+	}
+
 	if (HasAuthority())
 	{
 		GetMesh()->SetNotifyRigidBodyCollision(true);
 		GetMesh()->OnComponentHit.AddDynamic(this, &AGNewCommoncar::OnChassisHit);
 		AGGameState* gameState = GetWorld()->GetGameState<AGGameState>();
 		OnDeath.AddDynamic(gameState, &AGGameState::HandleEnemyDeath);
+		if (contacts)
+		{
+			rammedHandle = contacts->OnCarRammed.AddUObject(this, &AGNewCommoncar::OnCarRammed);
+		}
 	}
+}
+
+void AGNewCommoncar::EndPlay(const EEndPlayReason::Type endPlayReason)
+{
+	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
+	{
+		contacts->OnCarRammed.Remove(rammedHandle);
+		contacts->UnregisterCar(*GetMesh());
+	}
+
+	Super::EndPlay(endPlayReason);
+}
+
+void AGNewCommoncar::OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed)
+{
+	if (target != GetMesh() || !rammer || !Cast<AGPlayerCar>(rammer->GetOwner()))
+	{
+		return;
+	}
+
+	playerRamSpeed = FMath::Max(playerRamSpeed, speed);
+	UE_LOG(LogChaseImpact, Verbose, TEXT("%s was rammed by the player car at %.0f cm/s"), *GetName(), speed);
+}
+
+void AGNewCommoncar::RestoreCenterOfMass()
+{
+	LowerCenterOfMass(*GetMesh(), -centerOfMassDrop);
+	centerOfMassDrop = 0.0f;
+}
+
+float AGNewCommoncar::TakePlayerRam()
+{
+	const float speed = playerRamSpeed;
+	playerRamSpeed = 0.0f;
+	return speed;
 }
 
 bool AGNewCommoncar::HasRecentPlayerContact(const AActor& player) const
@@ -84,6 +161,7 @@ void AGNewCommoncar::OnChassisHit(UPrimitiveComponent* hitComponent, AActor* oth
 	lastContactCar = player;
 	lastContactTime = GetWorld()->GetTimeSeconds();
 	bLandedRam &= bSameContact && (bSide || bRear);
+	UE_CLOG(state == EGChaseState::BrakeCheck && !bSameContact, LogChaseImpact, Log, TEXT("%s landed brake check"), *GetName());
 	if (bLandedRam || (!bSide && !bRear))
 	{
 		return;

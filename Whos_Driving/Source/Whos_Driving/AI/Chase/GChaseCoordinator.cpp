@@ -7,12 +7,16 @@
 namespace
 {
 	TAutoConsoleVariable<int32> maxAttackersVariable(
-		TEXT("wd.AI.MaxAttackers"), 2,
+		TEXT("wd.AI.MaxAttackers"), 3,
 		TEXT("How many chasing cars may ram the player car at the same time."));
 
 	TAutoConsoleVariable<int32> maxFlankersVariable(
 		TEXT("wd.AI.MaxFlankers"), 2,
 		TEXT("How many chasing cars may run beside the player car at the same time: 0, 1 or 2 (one on each side)."));
+
+	TAutoConsoleVariable<int32> maxBlockersVariable(
+		TEXT("wd.AI.MaxBlockers"), 1,
+		TEXT("How many chasing cars may run right ahead of the player car, in its way, at the same time. 0: they stay behind and beside it."));
 
 	TAutoConsoleVariable<int32> maxChasersVariable(
 		TEXT("wd.AI.MaxChasers"), 6,
@@ -27,7 +31,7 @@ bool UGChaseCoordinator::DoesSupportWorldType(const EWorldType::Type worldType) 
 FGChasePackSlot UGChaseCoordinator::Report(const AActor& car, const FGChasePackReport& report, const FGChaseProfile& profile)
 {
 	return pack.Report(car.GetUniqueID(), report, profile, GetWorld()->GetTimeSeconds(),
-		maxAttackersVariable.GetValueOnGameThread(), maxFlankersVariable.GetValueOnGameThread());
+		maxAttackersVariable.GetValueOnGameThread(), maxFlankersVariable.GetValueOnGameThread(), maxBlockersVariable.GetValueOnGameThread());
 }
 
 FGChaseDodge UGChaseCoordinator::SteerAround(const AActor& car, float wantedAcross, float playerSpeed, float leftEdge, float rightEdge,

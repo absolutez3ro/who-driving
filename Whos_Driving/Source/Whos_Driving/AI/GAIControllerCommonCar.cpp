@@ -62,8 +62,8 @@ namespace
 		}
 
 		const EGChaseState state = chaseDriver->GetState();
-		const bool bHitting = state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt;
-		const bool bLiningUp = state == EGChaseState::Flank || state == EGChaseState::LineUpShunt;
+		const bool bHitting = state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt || state == EGChaseState::BrakeCheck;
+		const bool bLiningUp = state == EGChaseState::Flank || state == EGChaseState::LineUpShunt || state == EGChaseState::Block;
 		const FColor color = bHitting ? FColor::Red : (bLiningUp ? FColor::Orange : FColor::Cyan);
 		const FGChaseSituation& situation = chaseDriver->GetSituation();
 		const TCHAR* turn = situation.flankSide > 0.0f ? TEXT("  [turn: right side]") : (situation.flankSide < 0.0f ? TEXT("  [turn: left side]") : TEXT(""));

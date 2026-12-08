@@ -6,8 +6,10 @@
 //
 //   time=<seconds>  how long every speed is held (default 20)
 //   weave=<metres>  the player car swings this far to both sides of the road centre (default 0)
+//   surge=<km/h>    the player car speeds up and slows down by this much around every speed, like a driver who is not a robot (default 0)
 //   grip=<cm/s²>    sideways grip the player car slows down to in a bend (default 900; a bold human driver is nearer 1500)
 //   spawn           spawns the first enemy wave at once instead of waiting for a checkpoint
+//   contacts        also logs every sudden change of a car's speed or spin (JOLT), and once what the car bodies are made of (BODY)
 //   quit            closes the game when the run is over
 
 #include "CoreMinimal.h"
@@ -20,6 +22,8 @@
 #include "AI/GEnemySpawner.h"
 #include "AI/GNewCommoncar.h"
 #include "ChaosVehicleMovementComponent.h"
+#include "ChaosVehicleWheel.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SplineComponent.h"
 #include "Containers/Ticker.h"
@@ -28,6 +32,12 @@
 #include "GPlayerCar.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/Parse.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/SkeletalBodySetup.h"
+#include "Vehicle/ArcadePhysics/GArcadeVehicleComponent.h"
+#include "Vehicle/ArcadePhysics/GArcadeVehicleTuning.h"
+#include "WheeledVehiclePawn.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogChaseProbe, Log, All);
 
@@ -53,6 +63,22 @@ namespace
 
 	// Seconds one swing from side to side takes.
 	constexpr float probeWeavePeriod = 9.0f;
+	constexpr float probeSurgePeriod = 7.0f;
+
+	// A change of speed (cm/s) or spin (degrees a second) within one frame that no engine, brake or tyre produces.
+	constexpr float probeJoltSpeed = 100.0f;
+	constexpr float probeJoltSpin = 12.0f;
+
+	// The car bodies are described once the first enemies are on the road.
+	constexpr float probeBodiesTime = 3.0f;
+
+	struct FGChaseProbeMotion
+	{
+		FVector velocity = FVector::ZeroVector;
+
+		// Degrees a second.
+		FVector spin = FVector::ZeroVector;
+	};
 
 	struct FGChaseProbe
 	{
@@ -60,6 +86,7 @@ namespace
 		TArray<float> speeds;
 		float timePerSpeed = 20.0f;
 		float weave = 0.0f;
+		float surge = 0.0f;
 
 		// Sideways grip assumed when slowing down for a bend, cm/s².
 		float cornerGrip = 900.0f;
@@ -67,8 +94,12 @@ namespace
 		float nextLogTime = 0.0f;
 		bool bSpawnWave = false;
 		bool bQuitWhenDone = false;
+		bool bLogContacts = false;
+		bool bBodiesLogged = false;
+		TMap<TWeakObjectPtr<const AWheeledVehiclePawn>, FGChaseProbeMotion> motions;
 
 		bool Tick();
+		void LogJolts(UWorld& liveWorld);
 		void Log(const AGPlayerCar& player, const USplineComponent& road, float playerDistance, float targetSpeed) const;
 	};
 
@@ -101,13 +132,23 @@ namespace
 
 	void FGChaseProbe::Log(const AGPlayerCar& player, const USplineComponent& road, float playerDistance, float targetSpeed) const
 	{
-		UE_LOG(LogChaseProbe, Display, TEXT("PLAYER t=%.2f v=%.0f target=%.0f road=%.0f side=%.1f up=%.2f"),
+		// Heading against the road (degrees, right is positive), yaw rate (degrees a second) and speed across the road (m/s).
+		const FVector playerRoadDirection = road.GetDirectionAtDistanceAlongSpline(playerDistance, probeSpace).GetSafeNormal2D();
+		const FVector playerForward = player.GetActorForwardVector().GetSafeNormal2D();
+		const UPrimitiveComponent* playerBody = Cast<UPrimitiveComponent>(player.GetRootComponent());
+		const auto* playerArcade = player.FindComponentByClass<UGArcadeVehicleComponent>();
+		UE_LOG(LogChaseProbe, Display, TEXT("PLAYER t=%.2f v=%.0f target=%.0f road=%.0f side=%.1f up=%.2f head=%.1f yaw=%.1f vy=%.1f grip=%.2f"),
 			time,
 			player.GetVelocity().Size2D() * probeSpeedToKmh,
 			targetSpeed * probeSpeedToKmh,
 			playerDistance * 0.01f,
 			GetProbeRoadOffset(road, player.GetActorLocation(), playerDistance) * 0.01f,
-			player.GetActorUpVector().Z);
+			player.GetActorUpVector().Z,
+			FMath::RadiansToDegrees(static_cast<float>(FMath::Atan2(
+				FVector::CrossProduct(playerRoadDirection, playerForward).Z, FVector::DotProduct(playerRoadDirection, playerForward)))),
+			playerBody ? static_cast<float>(playerBody->GetPhysicsAngularVelocityInDegrees().Z) : 0.0f,
+			static_cast<float>(FVector::DotProduct(player.GetVelocity(), GetProbeRoadRight(road, playerDistance))) * 0.01f,
+			playerArcade ? playerArcade->GetImpactGripShare() : 1.0f);
 
 		for (TActorIterator<AGNewCommoncar> carIterator(world.Get()); carIterator; ++carIterator)
 		{
@@ -137,7 +178,7 @@ namespace
 			const float sideSpeed = static_cast<float>(FVector::DotProduct(car->GetVelocity(), GetProbeRoadRight(road, carDistance))) * 0.01f;
 
 			UE_LOG(LogChaseProbe, Display,
-				TEXT("CAR t=%.2f state=%s lead=%.1f side=%.1f v=%.0f want=%.0f go=%.0f lim=%s wantside=%.1f steer=%.2f thr=%.2f brk=%.2f up=%.2f touch=%d slot=%d head=%.1f yaw=%.1f vy=%.1f name=%s"),
+				TEXT("CAR t=%.2f state=%s lead=%.1f side=%.1f v=%.0f want=%.0f go=%.0f lim=%s wantside=%.1f steer=%.2f thr=%.2f brk=%.2f up=%.2f touch=%d slot=%d head=%.1f yaw=%.1f vy=%.1f grip=%.2f name=%s"),
 				time,
 				*state,
 				lead * 0.01f,
@@ -156,7 +197,165 @@ namespace
 				heading,
 				yawRate,
 				sideSpeed,
+				bChase ? driver.GetGripShare() : 1.0f,
 				*car->GetName());
+		}
+	}
+
+	const TCHAR* GetProbeResponseName(ECollisionResponse response)
+	{
+		return response == ECR_Block ? TEXT("block") : (response == ECR_Overlap ? TEXT("overlap") : TEXT("ignore"));
+	}
+
+	// What a car's body is to the physics: mass, shapes, surface, and what its wheels stand on.
+	void LogProbeBody(const AWheeledVehiclePawn& car)
+	{
+		const USkeletalMeshComponent* mesh = car.GetMesh();
+		const FBodyInstance* body = mesh ? mesh->GetBodyInstance() : nullptr;
+		if (!body)
+		{
+			return;
+		}
+
+		const FVector inertia = body->GetBodyInertiaTensor();
+		const FVector centerOfMass = car.GetActorTransform().InverseTransformPosition(body->GetCOMPosition());
+		const UPhysicalMaterial* surface = body->GetSimplePhysicalMaterial();
+		UE_LOG(LogChaseProbe, Display,
+			TEXT("BODY %s class=%s mass=%.0f inertia=(%.3g,%.3g,%.3g) com=(%.0f,%.0f,%.0f) damping=(%.2f,%.2f) ccd=%d bodies=%d type=%d vsVehicle=%s vsVisibility=%s vsDynamic=%s surface=%s friction=%.2f restitution=%.2f"),
+			*car.GetName(), *car.GetClass()->GetName(), body->GetBodyMass(), inertia.X, inertia.Y, inertia.Z,
+			centerOfMass.X, centerOfMass.Y, centerOfMass.Z, body->LinearDamping, body->AngularDamping, body->bUseCCD ? 1 : 0,
+			mesh->Bodies.Num(), static_cast<int32>(mesh->GetCollisionObjectType()),
+			GetProbeResponseName(mesh->GetCollisionResponseToChannel(ECC_Vehicle)),
+			GetProbeResponseName(mesh->GetCollisionResponseToChannel(ECC_Visibility)),
+			GetProbeResponseName(mesh->GetCollisionResponseToChannel(ECC_WorldDynamic)),
+			surface ? *surface->GetName() : TEXT("none"), surface ? surface->Friction : 0.0f, surface ? surface->Restitution : 0.0f);
+
+		FHitResult ground;
+		const FCollisionQueryParams groundParams(SCENE_QUERY_STAT(ChaseProbeGround), false, &car);
+		const FVector worldCenter = body->GetCOMPosition();
+		if (car.GetWorld()->LineTraceSingleByChannel(ground, worldCenter, worldCenter - FVector(0.0, 0.0, 500.0), ECC_WorldStatic, groundParams))
+		{
+			UE_LOG(LogChaseProbe, Display, TEXT("BODY   centre of mass %.0f cm above the ground, origin %.0f cm, speed %.0f km/h"),
+				ground.Distance, car.GetActorLocation().Z - ground.ImpactPoint.Z, car.GetVelocity().Size() * 0.036);
+		}
+
+		if (const UPhysicsAsset* asset = mesh->GetPhysicsAsset())
+		{
+			for (const USkeletalBodySetup* setup : asset->SkeletalBodySetups)
+			{
+				if (!setup)
+				{
+					continue;
+				}
+
+				for (const FKBoxElem& box : setup->AggGeom.BoxElems)
+				{
+					UE_LOG(LogChaseProbe, Display, TEXT("BODY   %s box size=(%.0f,%.0f,%.0f) at=(%.0f,%.0f,%.0f) turned=(%.0f,%.0f,%.0f)"),
+						*setup->BoneName.ToString(), box.X, box.Y, box.Z, box.Center.X, box.Center.Y, box.Center.Z,
+						box.Rotation.Pitch, box.Rotation.Yaw, box.Rotation.Roll);
+				}
+
+				for (const FKSphylElem& capsule : setup->AggGeom.SphylElems)
+				{
+					UE_LOG(LogChaseProbe, Display, TEXT("BODY   %s capsule radius=%.0f length=%.0f at=(%.0f,%.0f,%.0f) turned=(%.0f,%.0f,%.0f)"),
+						*setup->BoneName.ToString(), capsule.Radius, capsule.Length, capsule.Center.X, capsule.Center.Y, capsule.Center.Z,
+						capsule.Rotation.Pitch, capsule.Rotation.Yaw, capsule.Rotation.Roll);
+				}
+
+				for (const FKSphereElem& sphere : setup->AggGeom.SphereElems)
+				{
+					UE_LOG(LogChaseProbe, Display, TEXT("BODY   %s sphere radius=%.0f at=(%.0f,%.0f,%.0f)"),
+						*setup->BoneName.ToString(), sphere.Radius, sphere.Center.X, sphere.Center.Y, sphere.Center.Z);
+				}
+
+				for (const FKConvexElem& convex : setup->AggGeom.ConvexElems)
+				{
+					const FVector size = convex.ElemBox.GetSize();
+					const FVector center = convex.GetTransform().TransformPosition(convex.ElemBox.GetCenter());
+					UE_LOG(LogChaseProbe, Display, TEXT("BODY   %s convex size=(%.0f,%.0f,%.0f) at=(%.0f,%.0f,%.0f) points=%d"),
+						*setup->BoneName.ToString(), size.X, size.Y, size.Z, center.X, center.Y, center.Z, convex.VertexData.Num());
+
+					FString points;
+					for (const FVector& vertex : convex.VertexData)
+					{
+						const FVector point = convex.GetTransform().TransformPosition(vertex);
+						points += FString::Printf(TEXT(" (%.0f,%.0f,%.0f)"), point.X, point.Y, point.Z);
+					}
+
+					UE_LOG(LogChaseProbe, Display, TEXT("BODY   points:%s"), *points);
+				}
+			}
+		}
+
+		if (const auto* arcade = car.FindComponentByClass<UGArcadeVehicleComponent>())
+		{
+			const UGArcadeVehicleTuning& tuning = arcade->GetTuningData();
+			UE_LOG(LogChaseProbe, Display, TEXT("BODY   arcade wheels: trace=%s channel=%d travel=%.2f inertiaScale=(%.2f,%.2f,%.2f)"),
+				tuning.Suspension.TraceType == EGArcadeSuspensionTrace::Sphere ? TEXT("sphere") : TEXT("line"),
+				static_cast<int32>(tuning.Suspension.TraceChannel.GetValue()), tuning.Suspension.Travel,
+				tuning.Chassis.InertiaTensorScale.X, tuning.Chassis.InertiaTensorScale.Y, tuning.Chassis.InertiaTensorScale.Z);
+		}
+		else if (const auto* wheeled = Cast<UChaosWheeledVehicleMovementComponent>(car.GetVehicleMovementComponent()))
+		{
+			const UChaosVehicleWheel* wheel = wheeled->Wheels.IsEmpty() ? nullptr : wheeled->Wheels[0].Get();
+			UE_LOG(LogChaseProbe, Display,
+				TEXT("BODY   chaos wheels: count=%d radius=%.0f sweep=%d raise=%.0f drop=%.0f tracesVehicle=%s tracesDynamic=%s inertiaScale=(%.2f,%.2f,%.2f)"),
+				wheeled->Wheels.Num(), wheel ? wheel->WheelRadius : 0.0f, wheel ? static_cast<int32>(wheel->SweepShape) : -1,
+				wheel ? wheel->SuspensionMaxRaise : 0.0f, wheel ? wheel->SuspensionMaxDrop : 0.0f,
+				GetProbeResponseName(wheeled->WheelTraceCollisionResponses.GetResponse(ECC_Vehicle)),
+				GetProbeResponseName(wheeled->WheelTraceCollisionResponses.GetResponse(ECC_WorldDynamic)),
+				wheeled->InertiaTensorScale.X, wheeled->InertiaTensorScale.Y, wheeled->InertiaTensorScale.Z);
+		}
+	}
+
+	// A line for every car whose speed or spin has just changed more than driving alone explains: what changed, in the car's
+	// own frame (forward, right, up; roll, pitch, yaw), and where the nearest other car is and how fast it closes.
+	void FGChaseProbe::LogJolts(UWorld& liveWorld)
+	{
+		TArray<const AWheeledVehiclePawn*, TInlineAllocator<32>> cars;
+		for (TActorIterator<AWheeledVehiclePawn> carIterator(&liveWorld); carIterator; ++carIterator)
+		{
+			if (carIterator->GetMesh())
+			{
+				cars.Add(*carIterator);
+			}
+		}
+
+		for (const AWheeledVehiclePawn* car : cars)
+		{
+			const FVector velocity = car->GetMesh()->GetPhysicsLinearVelocity();
+			const FVector spin = car->GetMesh()->GetPhysicsAngularVelocityInDegrees();
+			const FGChaseProbeMotion* known = motions.Find(car);
+			const FVector speedChange = known ? velocity - known->velocity : FVector::ZeroVector;
+			const FVector spinChange = known ? spin - known->spin : FVector::ZeroVector;
+			motions.Add(car, { velocity, spin });
+			if (speedChange.Size() < probeJoltSpeed && spinChange.Size() < probeJoltSpin)
+			{
+				continue;
+			}
+
+			const AWheeledVehiclePawn* nearest = nullptr;
+			for (const AWheeledVehiclePawn* other : cars)
+			{
+				if (other != car && (!nearest || FVector::DistSquared(other->GetActorLocation(), car->GetActorLocation())
+					< FVector::DistSquared(nearest->GetActorLocation(), car->GetActorLocation())))
+				{
+					nearest = other;
+				}
+			}
+
+			const FTransform frame = car->GetActorTransform();
+			const FVector localSpeedChange = frame.InverseTransformVectorNoScale(speedChange);
+			const FVector localSpinChange = frame.InverseTransformVectorNoScale(spinChange);
+			const FVector toNearest = nearest ? frame.InverseTransformPositionNoScale(nearest->GetActorLocation()) : FVector::ZeroVector;
+			const FVector closing = nearest
+				? frame.InverseTransformVectorNoScale(nearest->GetMesh()->GetPhysicsLinearVelocity() - velocity) : FVector::ZeroVector;
+			UE_LOG(LogChaseProbe, Display,
+				TEXT("JOLT t=%.3f dv=(%.0f,%.0f,%.0f) dw=(%.0f,%.0f,%.0f) v=%.0f tilt=%.1f near=(%.0f,%.0f,%.0f) relv=(%.0f,%.0f) other=%s name=%s"),
+				time, localSpeedChange.X, localSpeedChange.Y, localSpeedChange.Z, localSpinChange.X, localSpinChange.Y, localSpinChange.Z,
+				velocity.Size2D() * probeSpeedToKmh, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(car->GetActorUpVector().Z), -1.0f, 1.0f))),
+				toNearest.X, toNearest.Y, toNearest.Z, closing.X, closing.Y,
+				nearest ? *nearest->GetName() : TEXT("none"), *car->GetName());
 		}
 	}
 
@@ -227,7 +426,7 @@ namespace
 		const FVector directionHere = road->GetDirectionAtDistanceAlongSpline(playerDistance, probeSpace).GetSafeNormal2D();
 		const FVector directionAhead = road->GetDirectionAtDistanceAlongSpline(aimDistance, probeSpace).GetSafeNormal2D();
 		const float bend = FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(directionHere, directionAhead)), -1.0f, 1.0f));
-		float targetSpeed = speeds[speedIndex] * probeKmhToSpeed;
+		float targetSpeed = (speeds[speedIndex] + surge * FMath::Sin(time * UE_TWO_PI / probeSurgePeriod)) * probeKmhToSpeed;
 		if (bend > 0.05f)
 		{
 			targetSpeed = FMath::Min(targetSpeed, FMath::Sqrt(cornerGrip * lookAhead / bend));
@@ -238,6 +437,20 @@ namespace
 		movement->SetThrottleInput(FMath::Clamp(speedError / probeThrottleFullError, 0.0f, 1.0f));
 		movement->SetBrakeInput(FMath::Clamp((-speedError - probeBrakeDeadZone) / probeBrakeFullError, 0.0f, 1.0f));
 		movement->SetHandbrakeInput(false);
+
+		if (bLogContacts)
+		{
+			LogJolts(*liveWorld);
+			if (!bBodiesLogged && time >= probeBodiesTime)
+			{
+				bBodiesLogged = true;
+				LogProbeBody(*player);
+				if (TActorIterator<AGNewCommoncar> enemyIterator(liveWorld); enemyIterator)
+				{
+					LogProbeBody(**enemyIterator);
+				}
+			}
+		}
 
 		if (time >= nextLogTime)
 		{
@@ -265,6 +478,10 @@ namespace
 			{
 				probe.weave *= 100.0f;
 			}
+			else if (FParse::Value(*argument, TEXT("surge="), probe.surge))
+			{
+				probe.surge = FMath::Max(probe.surge, 0.0f);
+			}
 			else if (FParse::Value(*argument, TEXT("grip="), probe.cornerGrip))
 			{
 				probe.cornerGrip = FMath::Max(probe.cornerGrip, 100.0f);
@@ -276,6 +493,10 @@ namespace
 			else if (argument.Equals(TEXT("quit"), ESearchCase::IgnoreCase))
 			{
 				probe.bQuitWhenDone = true;
+			}
+			else if (argument.Equals(TEXT("contacts"), ESearchCase::IgnoreCase))
+			{
+				probe.bLogContacts = true;
 			}
 			else if (argument.IsNumeric())
 			{
@@ -299,7 +520,7 @@ namespace
 	FAutoConsoleCommandWithWorldAndArgs chaseProbeCommand(
 		TEXT("wd.AI.ChaseProbe"),
 		TEXT("Development: the player car drives itself along the road and every enemy car is logged. ")
-		TEXT("Usage: wd.AI.ChaseProbe <km/h> [<km/h> ...] [time=<seconds>] [weave=<metres>] [grip=<cm/s2>] [spawn] [quit]. No speeds: stop."),
+		TEXT("Usage: wd.AI.ChaseProbe <km/h> [<km/h> ...] [time=<seconds>] [weave=<metres>] [surge=<km/h>] [grip=<cm/s2>] [spawn] [contacts] [quit]. No speeds: stop."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunChaseProbe));
 }
 

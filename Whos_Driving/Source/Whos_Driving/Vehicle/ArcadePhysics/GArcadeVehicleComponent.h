@@ -5,6 +5,7 @@
 #include "GArcadeDriftController.h"
 #include "GArcadeDrivetrain.h"
 #include "GArcadeVehicleTypes.h"
+#include "Vehicle/Collision/GCarImpactSlip.h"
 #include "GArcadeVehicleComponent.generated.h"
 
 class UGArcadeVehicleTuning;
@@ -130,6 +131,9 @@ public:
 	bool UsesPlayerCarControls() const { return bUsePlayerCarControls; }
 	float GetSteeringAngle() const { return currentSteerAngle; }
 
+	// Share of their sideways grip the tyres have after a knock: 1 when they hold as usual.
+	float GetImpactGripShare() const { return impactSlip.GetGripShare(); }
+
 protected:
 	void BeginPlay() override;
 
@@ -174,7 +178,8 @@ private:
 	FCollisionQueryParams BuildSuspensionQueryParams() const;
 
 	void UpdateSuspension(FGArcadeChassisFrame& frame);
-	void TraceWheel(int32 wheelIndex, const FGArcadeChassisFrame& frame, const FCollisionQueryParams& queryParams);
+	// Adds to queryParams the bodies of other cars the wheel has looked through.
+	void TraceWheel(int32 wheelIndex, const FGArcadeChassisFrame& frame, FCollisionQueryParams& queryParams);
 	void ComputeSuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame);
 	void ApplyAntiRollBars();
 	void ApplySuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame);
@@ -216,6 +221,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPrimitiveComponent> chassis;
+
+	// What a knock from another car or a wall has done to the tyres. While they are loose the grip assist stands back with them,
+	// and the yaw assists a little.
+	FGCarImpactSlip impactSlip;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGVehicleMovementComponent> playerCarMovement;

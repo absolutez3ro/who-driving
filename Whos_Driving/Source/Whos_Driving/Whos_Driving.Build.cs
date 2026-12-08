@@ -25,7 +25,7 @@ public class Whos_Driving : ModuleRules
 			"OnlineSubsystemUtils"
         });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "PhysicsCore", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "Chaos", "PhysicsCore", "SlateCore" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Whos_Driving",

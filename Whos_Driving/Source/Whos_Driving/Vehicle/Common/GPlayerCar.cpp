@@ -39,6 +39,7 @@
 #include "Common/Whos_DrivingGameMode.h"
 #include "UObject/ConstructorHelpers.h"
 #include "GGameState.h"
+#include "Vehicle/Collision/GCarContactSubsystem.h"
 
 namespace
 {
@@ -450,6 +451,10 @@ void AGPlayerCar::BeginPlay()
 {
 	Super::BeginPlay();
 	arcadeSteeringSource = FindComponentByClass<UGArcadeVehicleComponent>();
+	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
+	{
+		contacts->RegisterCar(*GetMesh(), true);
+	}
 
 	TInlineComponentArray<USkeletalMeshComponent*> meshes(this);
 	for (USkeletalMeshComponent* mesh : meshes)

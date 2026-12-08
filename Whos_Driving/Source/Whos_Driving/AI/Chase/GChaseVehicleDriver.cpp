@@ -1,6 +1,7 @@
 #include "AI/Chase/GChaseVehicleDriver.h"
 
 #include "AI/Chase/GChaseCoordinator.h"
+#include "Vehicle/Collision/GCarContactSubsystem.h"
 #include "AI/GNewCommoncar.h"
 #include "ChaosVehicleMovementComponent.h"
 #include "ChaosVehicleWheel.h"
@@ -81,6 +82,12 @@ namespace
 
 	// A car this close to level with the player car, cm beyond the contact length, goes into a bend as fast as the player car does.
 	constexpr float levelMargin = 300.0f;
+
+	// So does a car in front of the player car while it is no further from its place there than this many rows.
+	constexpr float blockTrustRows = 2.0f;
+
+	// The wheels are given a new grip once it has changed by this share.
+	constexpr float gripShareStep = 0.02f;
 
 	// A car pointing off the road has to be able to straighten up in the room left before the road edge, which lies edgeMargin
 	// outside the widest lane. It gets a share of the grip for that. Below edgeMinimumAngle (a sine) the car is just driving along.
@@ -279,20 +286,24 @@ void FGChaseVehicleDriver::MeasureSteering(const AWheeledVehiclePawn& car)
 		static_cast<int32>(wheels->SteeringInputRate.InputCurveFunction));
 }
 
-void FGChaseVehicleDriver::ApplyTyreGrip(const AWheeledVehiclePawn& car, const FGChaseProfile& profile)
+void FGChaseVehicleDriver::ApplyTyreGrip(const AWheeledVehiclePawn& car, const FGChaseProfile& profile, float gripShare)
 {
 	UChaosWheeledVehicleMovementComponent* wheels = Cast<UChaosWheeledVehicleMovementComponent>(car.GetVehicleMovementComponent());
-	if (!wheels || FMath::IsNearlyEqual(profile.TyreGrip, 1.0f))
+	if (!wheels)
 	{
 		return;
 	}
+
+	// Loosened tyres lose the extra grip of the profile along with their own: a car that grips like a racing car
+	// would shrug a knock off otherwise.
+	const float grip = FMath::Lerp(FMath::Min(profile.TyreGrip, 1.0f), profile.TyreGrip, gripShare) * gripShare;
 
 	// The wheel objects keep the vehicle's own friction, so the scale always applies to the stock value.
 	for (int32 index = 0; index < wheels->Wheels.Num(); ++index)
 	{
 		if (const UChaosVehicleWheel* wheel = wheels->Wheels[index])
 		{
-			wheels->SetWheelFrictionMultiplier(index, wheel->FrictionForceMultiplier * profile.TyreGrip);
+			wheels->SetWheelFrictionMultiplier(index, wheel->FrictionForceMultiplier * grip);
 		}
 	}
 }
@@ -494,10 +505,29 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	situation.playerSpeed = FMath::Max(0.0f, static_cast<float>(FVector::DotProduct(player.GetVelocity(), playerRoadDirection)));
 	situation.ownSpeed = static_cast<float>(FVector::DotProduct(car.GetVelocity(), roadDirection));
 
-	if (const auto* enemy = Cast<AGNewCommoncar>(&car))
+	// A knock from another car or a wall loosens the tyres for a moment, so the car goes where the knock sends it.
+	UGCarContactSubsystem* contacts = world->GetSubsystem<UGCarContactSubsystem>();
+	if (contacts)
+	{
+		slip.Hit(contacts->TakeKnock(*body), UGCarContactSubsystem::GetImpactSlipRules());
+	}
+
+	slip.Tick(deltaTime);
+
+	staggerLeft = FMath::Max(staggerLeft - deltaTime, 0.0f);
+	if (auto* enemy = Cast<AGNewCommoncar>(&car))
 	{
 		situation.bTouchingPlayer = enemy->HasRecentPlayerContact(player);
 		situation.bRamLanded = enemy->HasLandedRam(player);
+
+		// A car leaning back on the player car has braced for the touch: it takes one that is harder by the speed it comes back at.
+		const float ramSpeed = enemy->TakePlayerRam();
+		const float staggerSpeed = profile.StaggerSpeed + (brain.GetState() == EGChaseState::BrakeCheck ? profile.BrakeCheckSpeed : 0.0f);
+		if (profile.StaggerTime > 0.0f && ramSpeed >= staggerSpeed && !bWrecked)
+		{
+			UE_LOG(LogChase, Log, TEXT("%s is knocked out of control: rammed at %.0f cm/s"), *car.GetName(), ramSpeed);
+			staggerLeft = profile.StaggerTime;
+		}
 	}
 
 	situation.bRoadAllowsAttack = bend < attackMaximumBend
@@ -511,6 +541,16 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 		coordinator->RecordPlayer(playerDistance, situation.playerSpeed, roadLength, bClosedLoop);
 	}
 
+	// When two cars meet, the road tells which of them swerved into the other.
+	if (contacts)
+	{
+		contacts->SetTravelDirection(*body, roadDirection);
+		if (const UPrimitiveComponent* playerBody = Cast<UPrimitiveComponent>(player.GetRootComponent()))
+		{
+			contacts->SetTravelDirection(*playerBody, playerRoadDirection);
+		}
+	}
+
 	FGChasePackReport report;
 	report.lead = situation.lead;
 	report.across = situation.ownOffset - situation.playerOffset;
@@ -519,6 +559,35 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	// How much of the road a car that is in the way takes up: its width when it stands along the road, its length when across it.
 	const float alongRoad = FMath::Abs(static_cast<float>(FVector::DotProduct(carForward, roadDirection)));
 	const float widthAcross = alongRoad * profile.ContactWidth + FMath::Sqrt(FMath::Max(0.0f, 1.0f - FMath::Square(alongRoad))) * profile.ContactLength;
+
+	// A hit that throws the car off its speed, a roll onto the roof or a long flight ends the chase for it.
+	// A car still parked on the map can be wrecked like any other; only a car that is being driven can be in flight.
+	const FVector velocity = body->GetPhysicsLinearVelocity();
+	const float jolt = bHasLastVelocity ? static_cast<float>(FVector::Dist2D(velocity, lastVelocity)) - crashFreeAcceleration * deltaTime : 0.0f;
+	lastVelocity = velocity;
+	bHasLastVelocity = true;
+	flippedTime = bodyUp.Z < flippedUprightness ? flippedTime + deltaTime : 0.0f;
+	airborneTime = bAwake && wheelsOnGround == 0 ? airborneTime + deltaTime : 0.0f;
+
+	// A car the player car has just knocked out of control is wrecked by a lighter hit.
+	const float crashSpeedChange = profile.CrashSpeedChange * (staggerLeft > 0.0f ? profile.StaggerCrashShare : 1.0f);
+	const bool bCrashed = jolt > crashSpeedChange || flippedTime > crashFlippedDelay || airborneTime > crashAirborneDelay;
+	if (!bWrecked && profile.CrashSpeedChange > 0.0f && bCrashed)
+	{
+		UE_LOG(LogChase, Log, TEXT("%s is wrecked: %s"), *car.GetName(),
+			jolt > crashSpeedChange
+				? (staggerLeft > 0.0f ? TEXT("crashed out of control") : TEXT("crashed"))
+				: (flippedTime > crashFlippedDelay ? TEXT("rolled over") : TEXT("thrown into the air")));
+		bWrecked = true;
+		wreckTime = 0.0f;
+		brain.Reset();
+
+		// The weight of the body is kept low while the car is driven so that a shove does not roll it. A wreck is to tumble.
+		if (auto* enemy = Cast<AGNewCommoncar>(&car))
+		{
+			enemy->RestoreCenterOfMass();
+		}
+	}
 
 	// A wrecked car is out of the chase: nobody drives it, and the pack only knows it as something in the way.
 	if (bWrecked)
@@ -578,11 +647,13 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 		report.bAttacking = brain.IsAttacking();
 		report.bFallingBack = brain.IsFallingBack();
 		report.bTakesTurns = profile.AttackStyle != EGChaseAttackStyle::RearShunt;
+		report.bWantsBlock = brain.WantsBlock(profile);
 
 		const FGChasePackSlot slot = coordinator->Report(car, report, profile);
 		situation.formationLane = slot.lane;
 		situation.formationRow = slot.row;
 		situation.flankSide = slot.flankSide;
+		situation.bBlocks = slot.bBlocks;
 		situation.bReliefWaiting = slot.bReliefWaiting;
 		situation.bHasAttackSlot = slot.bHasAttackSlot;
 		situation.bLeftBlocked = slot.bLeftBlocked;
@@ -600,7 +671,8 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 		bStarted = true;
 		random.Initialize(static_cast<int32>(GetTypeHash(car.GetFName())) ^ FMath::Rand());
 		MeasureSteering(car);
-		ApplyTyreGrip(car, profile);
+		ApplyTyreGrip(car, profile, 1.0f);
+		appliedGripShare = 1.0f;
 
 		const bool bJustSpawned = car.GetGameTimeSinceCreation() < rollingStartMaximumAge && FMath::Abs(speed) < stuckOwnSpeed;
 
@@ -624,24 +696,12 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 		MeasureRideHeight(car);
 	}
 
-	// A hit that throws the car off its speed, a roll onto the roof or a long flight ends the chase for it.
-	const FVector velocity = body->GetPhysicsLinearVelocity();
-	const float jolt = bHasLastVelocity ? static_cast<float>(FVector::Dist2D(velocity, lastVelocity)) - crashFreeAcceleration * deltaTime : 0.0f;
-	lastVelocity = velocity;
-	bHasLastVelocity = true;
-	flippedTime = bodyUp.Z < flippedUprightness ? flippedTime + deltaTime : 0.0f;
-	airborneTime = wheelsOnGround == 0 ? airborneTime + deltaTime : 0.0f;
-
-	const bool bCrashed = jolt > profile.CrashSpeedChange || flippedTime > crashFlippedDelay || airborneTime > crashAirborneDelay;
-	if (profile.CrashSpeedChange > 0.0f && bCrashed)
+	// Loosened tyres hold less; the wheels are told whenever that changes.
+	const float gripShare = slip.GetGripShare();
+	if (!FMath::IsNearlyEqual(gripShare, appliedGripShare, gripShareStep) || (gripShare >= 1.0f && appliedGripShare < 1.0f))
 	{
-		UE_LOG(LogChase, Log, TEXT("%s is wrecked: %s"), *car.GetName(),
-			jolt > profile.CrashSpeedChange ? TEXT("crashed") : (flippedTime > crashFlippedDelay ? TEXT("rolled over") : TEXT("thrown into the air")));
-		bWrecked = true;
-		wreckTime = 0.0f;
-		brain.Reset();
-		lastSituation = situation;
-		return;
+		ApplyTyreGrip(car, profile, gripShare);
+		appliedGripShare = gripShare;
 	}
 
 	// Damage taken beside the player car sends the car to the back.
@@ -718,7 +778,9 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	// The road ahead of the player car is not on its trail yet; a car level with it trusts the speed it is doing now.
 	float cornerLimit = GetCornerSpeedLimit(road, carDistance, FMath::Max(speed, 0.0f), profile.CornerGrip * cornerGripShare,
 		coordinator ? &coordinator->GetPlayerTrail() : nullptr);
-	if (FMath::Abs(situation.lead) < profile.ContactLength + levelMargin)
+	// So does the car in front of it: it is there to be in the way, not to get away or to stop for every bend.
+	const bool bLeadsPlayer = brain.IsBlocking() && situation.lead > 0.0f && situation.lead < profile.BlockLead + profile.RowSpacing * blockTrustRows;
+	if (FMath::Abs(situation.lead) < profile.ContactLength + levelMargin || bLeadsPlayer)
 	{
 		cornerLimit = FMath::Max(cornerLimit, situation.playerSpeed);
 	}
@@ -804,6 +866,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	// Pedals first; the push only covers what the engine and the brakes cannot.
 	const float speedError = targetSpeed - speed;
 	const bool bAssistAllowed = profile.AssistAcceleration > 0.0f
+		&& staggerLeft <= 0.0f
 		&& bUpright
 		&& wheelsOnGround >= assistMinimumWheels
 		&& FVector::DotProduct(carForward, roadDirection) > assistAlignment;
@@ -824,7 +887,11 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 
 	const bool bHold = targetSpeed < holdTargetSpeed && FMath::Abs(speed) < holdOwnSpeed;
 	movement->SetHandbrakeInput(bHold);
-	movement->SetSteeringInput(bHold ? 0.0f : steering);
-	movement->SetThrottleInput(bHold ? 0.0f : FMath::Clamp(speedError / throttleFullError, 0.0f, 1.0f));
+	// A car knocked out of control has little of its steering and throttle; they come back as it gathers itself.
+	const float control = staggerLeft > 0.0f && profile.StaggerTime > 0.0f
+		? FMath::Lerp(1.0f, profile.StaggerControl, FMath::Min(staggerLeft / profile.StaggerTime, 1.0f))
+		: 1.0f;
+	movement->SetSteeringInput(bHold ? 0.0f : steering * control);
+	movement->SetThrottleInput(bHold ? 0.0f : FMath::Clamp(speedError / throttleFullError, 0.0f, 1.0f) * control);
 	movement->SetBrakeInput(speed > brakeMinimumSpeed ? FMath::Clamp((-speedError - brakeDeadZone) / brakeFullError, 0.0f, 1.0f) : 0.0f);
 }

@@ -46,15 +46,15 @@ namespace
 	constexpr float passAimSpare = 70.0f;
 
 	// Room left around a pack car when deciding whether it is in the way.
-	constexpr float lengthMargin = 150.0f;
-	constexpr float widthMargin = 100.0f;
+	constexpr float memberLengthMargin = 150.0f;
+	constexpr float memberWidthMargin = 100.0f;
 	constexpr float blockMargin = 50.0f;
 }
 
 bool FGChasePack::HoldsRow(const FGChasePackMember& member)
 {
 	const bool bOnItsSide = member.bHoldsAhead ? member.lead > 0.0f : member.lead < 0.0f;
-	return member.flankSide == 0.0f && !member.bFallingBack && !member.bObstacle && bOnItsSide;
+	return member.flankSide == 0.0f && !member.bBlocks && !member.bFallingBack && !member.bObstacle && bOnItsSide;
 }
 
 const FGChasePack::FGChasePackMember* FGChasePack::Find(uint32 car) const
@@ -102,9 +102,10 @@ int32 FGChasePack::RankInLane(const FGChasePackMember& self) const
 	return rank;
 }
 
-void FGChasePack::UpdateTurns(double time, int32 maxFlankers, const FGChaseProfile& profile)
+void FGChasePack::UpdateTurns(double time, int32 maxFlankers, int32 maxBlockers, const FGChaseProfile& profile)
 {
 	int32 flankers = 0;
+	int32 blockers = 0;
 	bool bRightTaken = false;
 	bool bLeftTaken = false;
 
@@ -122,6 +123,53 @@ void FGChasePack::UpdateTurns(double time, int32 maxFlankers, const FGChaseProfi
 			++flankers;
 			bRightTaken |= member.flankSide > 0.0f;
 			bLeftTaken |= member.flankSide < 0.0f;
+		}
+
+		// A turn ahead of the player car ends the same way, or when the car gets clean away from the player car.
+		const bool bLostTouch = member.lead < -turnGiveUpDistance || member.lead > profile.EngageRangeAhead;
+		if (member.bBlocks && (member.bFallingBack || member.bObstacle || bLostTouch))
+		{
+			member.bBlocks = false;
+			member.restStartTime = time;
+		}
+
+		blockers += member.bBlocks ? 1 : 0;
+	}
+
+	// The place ahead of the player car goes to a car that is ahead of it already, the nearest one first;
+	// failing that, to a car that has been beside it for long enough. That car gives its side up.
+	if (blockers < maxBlockers)
+	{
+		FGChasePackMember* next = nullptr;
+		for (FGChasePackMember& member : members)
+		{
+			const bool bFree = !member.bObstacle && !member.bFallingBack && !member.bAttacking && !member.bBlocks
+				&& member.bTakesTurns && !member.bHoldsAhead && time - member.restStartTime >= turnRest;
+			const bool bAhead = member.flankSide == 0.0f && member.lead > profile.ContactLength && member.lead < profile.EngageRangeAhead;
+			const bool bBeside = member.flankSide != 0.0f && member.bWantsBlock;
+			if (!bFree || (!bAhead && !bBeside))
+			{
+				continue;
+			}
+
+			const bool bNextIsAhead = next && next->flankSide == 0.0f;
+			if (!next || (bAhead && (!bNextIsAhead || member.lead < next->lead)))
+			{
+				next = &member;
+			}
+		}
+
+		if (next)
+		{
+			if (next->flankSide != 0.0f)
+			{
+				--flankers;
+				(next->flankSide > 0.0f ? bRightTaken : bLeftTaken) = false;
+			}
+
+			next->bBlocks = true;
+			next->blockStartTime = time;
+			next->flankSide = 0.0f;
 		}
 	}
 
@@ -152,7 +200,8 @@ void FGChasePack::UpdateTurns(double time, int32 maxFlankers, const FGChaseProfi
 	}
 }
 
-FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report, const FGChaseProfile& profile, double time, int32 maxAttackers, int32 maxFlankers)
+FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report, const FGChaseProfile& profile, double time, int32 maxAttackers, int32 maxFlankers,
+	int32 maxBlockers)
 {
 	members.RemoveAllSwap([time](const FGChasePackMember& member) { return time - member.lastReportTime > memberTimeout; });
 
@@ -179,6 +228,7 @@ FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report,
 		self.bFallingBack = report.bFallingBack;
 		self.bObstacle = report.bObstacle;
 		self.bTakesTurns = report.bTakesTurns;
+		self.bWantsBlock = report.bWantsBlock;
 		self.lastReportTime = time;
 		self.bHoldsAhead = profile.HoldLead > 0.0f;
 
@@ -210,9 +260,18 @@ FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report,
 
 		// A row follows from the order the cars of a column are really in, so no car has to pass another to reach its place.
 		// A car on its turn left from the front; any other car that is not in a column is headed for its back.
+		// The cars ahead of the player car queue there in the order they came.
 		if (HoldsRow(self))
 		{
 			self.row = RankInLane(self);
+		}
+		else if (self.bBlocks)
+		{
+			self.row = 0;
+			for (const FGChasePackMember& other : members)
+			{
+				self.row += other.car != self.car && other.bBlocks && other.blockStartTime < self.blockStartTime ? 1 : 0;
+			}
 		}
 		else
 		{
@@ -220,7 +279,7 @@ FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report,
 		}
 	}
 
-	UpdateTurns(time, maxFlankers, profile);
+	UpdateTurns(time, maxFlankers, maxBlockers, profile);
 
 	const FGChasePackMember& self = members[selfIndex];
 	const bool bInColumn = HoldsRow(self);
@@ -229,6 +288,7 @@ FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report,
 	slot.lane = self.lane;
 	slot.row = self.row;
 	slot.flankSide = self.flankSide;
+	slot.bBlocks = self.bBlocks;
 
 	const float carLength = profile.ContactLength;
 	const float blockWidth = profile.ContactWidth + blockMargin;
@@ -247,7 +307,7 @@ FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report,
 		// From behind: a car in the player car's own lane, between this car and the player car, or a car that is going for
 		// a hit from behind already. The gap between the columns takes one car at a time.
 		const bool bInGap = FMath::Abs(other.across) < blockWidth && other.lead < 0.0f && other.lead > self.lead - carLength * 0.5f;
-		const bool bHitsFromBehind = other.bAttacking && other.flankSide == 0.0f;
+		const bool bHitsFromBehind = other.bAttacking && other.flankSide == 0.0f && !other.bBlocks;
 		slot.bRearBlocked |= bInGap || bHitsFromBehind;
 
 		// From a side: a car in the strip next to the player car that this car would drive up or drop down.
@@ -259,8 +319,8 @@ FGChasePackSlot FGChasePack::Report(uint32 car, const FGChasePackReport& report,
 		}
 	}
 
-	// Rams are for the cars beside the player car and the front car of each column, a few at a time.
-	const bool bInPlaceToRam = self.flankSide != 0.0f || (bInColumn && self.row == 0);
+	// Rams are for the cars beside the player car, the car right in front of it and the front car of each column, a few at a time.
+	const bool bInPlaceToRam = self.flankSide != 0.0f || (self.bBlocks && self.row == 0) || (bInColumn && self.row == 0);
 	slot.bHasAttackSlot = self.bAttacking || (bInPlaceToRam && attackers < FMath::Max(0, maxAttackers));
 	return slot;
 }
@@ -300,8 +360,8 @@ float FGChasePack::LimitSideways(uint32 car, float wantedAcross, const FGChasePr
 		return wantedAcross;
 	}
 
-	const float besideLength = profile.ContactLength + lengthMargin;
-	const float sideGap = profile.ContactWidth + widthMargin;
+	const float besideLength = profile.ContactLength + memberLengthMargin;
+	const float sideGap = profile.ContactWidth + memberWidthMargin;
 	float limited = wantedAcross;
 
 	for (const FGChasePackMember& other : members)
@@ -358,7 +418,7 @@ FGChaseDodge FGChasePack::SteerAround(uint32 car, float wantedAcross, float play
 			continue;
 		}
 
-		const float reach = (profile.ContactWidth + other.width) * 0.5f + widthMargin;
+		const float reach = (profile.ContactWidth + other.width) * 0.5f + memberWidthMargin;
 		blocked.Emplace(other.across - reach - passAimSpare, other.across + reach + passAimSpare);
 
 		// The nearest one this car is heading into as it drives now.

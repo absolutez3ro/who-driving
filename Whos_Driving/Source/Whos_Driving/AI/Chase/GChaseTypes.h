@@ -63,7 +63,13 @@ enum class EGChaseState : uint8
 	FallBack,
 
 	// Rests after an attack.
-	Wait
+	Wait,
+
+	// Has the turn ahead of the player car: overtakes it and holds a place right in front of it, in its way.
+	Block,
+
+	// Slows down in front of the player car, leans on its nose and holds it up.
+	BrakeCheck
 };
 
 // Behaviour of one enemy type in a chase. Distances are centimetres, speeds are centimetres per second.
@@ -119,19 +125,19 @@ struct FGChaseProfile
 
 	// 0 never attacks, 1 attacks at every chance and rests the least afterwards.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0", ClampMax = "1"))
-	float Aggression = 0.7f;
+	float Aggression = 0.85f;
 
 	// Seconds between two decisions to attack while the car is in a place to attack from.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0.2", Units = "s"))
-	float DecisionInterval = 1.5f;
+	float DecisionInterval = 1.0f;
 
 	// Rest after an attack at aggression 1.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0", Units = "s"))
-	float CooldownMin = 1.5f;
+	float CooldownMin = 1.0f;
 
 	// Rest after an attack at aggression 0.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0", Units = "s"))
-	float CooldownMax = 5.0f;
+	float CooldownMax = 4.0f;
 
 	// A slower player car is left alone.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0", Units = "cm/s"))
@@ -165,6 +171,23 @@ struct FGChaseProfile
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Turn", meta = (ClampMin = "0", ClampMax = "1"))
 	float RetreatDamage = 0.25f;
 
+	// Seconds a car spends ahead of the player car, in its way, before it drops to the back. 0: cars never go ahead.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Block", meta = (ClampMin = "0", Units = "s"))
+	float BlockTime = 8.0f;
+
+	// Seconds a car runs beside the player car before it may move ahead of it.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Block", meta = (ClampMin = "0", Units = "s"))
+	float BlockAfter = 4.0f;
+
+	// Where a car sits ahead of the player car while it is in its way, centre to centre.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Block", meta = (ClampMin = "700", Units = "cm"))
+	float BlockLead = 1150.0f;
+
+	// Speed the car in front gives up to the player car when it leans back on its nose to hold it up. 0: it never does.
+	// Kept below StaggerSpeed, or the car knocks itself out of control on the player car.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Block", meta = (ClampMin = "0", Units = "cm/s"))
+	float BrakeCheckSpeed = 200.0f;
+
 	// A hit that changes the car's speed by this much in an instant wrecks it. Its own rams on the player car stay well below. 0: never wrecks.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crash", meta = (ClampMin = "0", Units = "cm/s"))
 	float CrashSpeedChange = 800.0f;
@@ -172,6 +195,22 @@ struct FGChaseProfile
 	// A wrecked car tumbles out of control for this long and is then destroyed like a car that was shot.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crash", meta = (ClampMin = "0", Units = "s"))
 	float WreckTime = 2.5f;
+
+	// The player car driving into this one at this speed or faster knocks it out of control.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crash", meta = (ClampMin = "0", Units = "cm/s"))
+	float StaggerSpeed = 250.0f;
+
+	// Seconds the car is out of control after that: weak on the wheel, off the throttle, and wrecked by a lighter hit. 0: it never is.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crash", meta = (ClampMin = "0", Units = "s"))
+	float StaggerTime = 1.2f;
+
+	// Share of its steering and throttle the car has left right after the hit; the rest comes back over StaggerTime.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crash", meta = (ClampMin = "0", ClampMax = "1"))
+	float StaggerControl = 0.3f;
+
+	// Share of CrashSpeedChange that wrecks the car while it is out of control.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crash", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float StaggerCrashShare = 0.5f;
 
 	// Sideways distance from the player car to the columns behind it.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pack", meta = (ClampMin = "250", Units = "cm"))
@@ -227,6 +266,9 @@ struct FGChaseSituation
 
 	// 1 or -1 while this car has the turn beside the player car on its right or left side, 0 otherwise.
 	float flankSide = 0.0f;
+
+	// The pack has given this car the place ahead of the player car.
+	bool bBlocks = false;
 
 	// Another car is waiting in the columns to take over the turn.
 	bool bReliefWaiting = false;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "AI/Chase/GChaseBrain.h"
+#include "Vehicle/Collision/GCarImpactSlip.h"
 
 class AWheeledVehiclePawn;
 class FGChaseTrail;
@@ -81,6 +82,12 @@ public:
 		return wreckTime;
 	}
 
+	// Share of their grip the tyres have right now: 1, or less for a moment after a knock.
+	float GetGripShare() const
+	{
+		return slip.GetGripShare();
+	}
+
 	// Centimetres along a road from one distance to another; the short way round on a closed loop.
 	static float GetRoadGap(float fromDistance, float toDistance, float roadLength, bool bClosedLoop);
 
@@ -89,7 +96,7 @@ private:
 		const UGChaseCoordinator* coordinator, const FGChaseSituation& situation, float carDistance, float playerDistance);
 	void MeasureRideHeight(const AWheeledVehiclePawn& car);
 	void MeasureSteering(const AWheeledVehiclePawn& car);
-	static void ApplyTyreGrip(const AWheeledVehiclePawn& car, const FGChaseProfile& profile);
+	static void ApplyTyreGrip(const AWheeledVehiclePawn& car, const FGChaseProfile& profile, float gripShare);
 
 	// Highest speed, cm/s, from which the car can still slow down for every bend it will reach soon. grip is in cm/s².
 	// A bend the player car has just driven is taken at the speed the player car had there, when that is the higher one.
@@ -126,6 +133,13 @@ private:
 	// Crashed, and for how long.
 	bool bWrecked = false;
 	float wreckTime = 0.0f;
+
+	// Seconds the car stays out of control after the player car drove into it.
+	float staggerLeft = 0.0f;
+
+	// What a knock has done to the tyres, and the share of their grip the wheels were last set to.
+	FGCarImpactSlip slip;
+	float appliedGripShare = 1.0f;
 
 	// Health at the moment the car left its column for a turn beside the player car.
 	float turnStartHealth = 1.0f;

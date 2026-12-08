@@ -99,8 +99,12 @@ namespace
 
 			if (situation.bTouchingPlayer && !bLastStepTouched)
 			{
-				const bool bMeantToHit = stateBefore == EGChaseState::AttackSlam || stateBefore == EGChaseState::AttackShunt
-					|| brain.GetState() == EGChaseState::AttackSlam || brain.GetState() == EGChaseState::AttackShunt;
+				const auto meansToHit = [](EGChaseState state)
+				{
+					return state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt || state == EGChaseState::BrakeCheck;
+				};
+
+				const bool bMeantToHit = meansToHit(stateBefore) || meansToHit(brain.GetState());
 				hits += bMeantToHit ? 1 : 0;
 				bTouchedOutsideAttack |= !bMeantToHit;
 			}
@@ -488,6 +492,115 @@ bool FGChaseRestraintTest::RunTest(const FString& parameters)
 		TestFalse(*FString::Printf(TEXT("Column %d is reached without touching the player car"), lane), second.bTouchedOutsideAttack);
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGChaseBlockTest, "WhosDriving.AI.Chase.Block",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGChaseBlockTest::RunTest(const FString& parameters)
+{
+	// A car on its turn beside the player car that never rams.
+	FGChaseTestRig blocker;
+	blocker.profile.AttackStyle = EGChaseAttackStyle::None;
+	blocker.situation.flankSide = 1.0f;
+	blocker.Run(blocker.profile.BlockAfter * 0.5f);
+	TestFalse(TEXT("A car that has only just come up beside the player car stays there"), blocker.brain.WantsBlock(blocker.profile));
+	blocker.Run(blocker.profile.BlockAfter + 6.0f);
+	TestTrue(TEXT("After a while beside it the car asks for the place ahead of it"), blocker.brain.WantsBlock(blocker.profile));
+
+	// The pack gives it the place and takes its side back.
+	blocker.situation.flankSide = 0.0f;
+	blocker.situation.bBlocks = true;
+
+	float reachTime = 0.0f;
+	for (; reachTime < 10.0f && blocker.situation.lead < blocker.profile.BlockLead - 100.0f; reachTime += testStep)
+	{
+		blocker.Step();
+	}
+
+	TestTrue(TEXT("The car goes ahead of the player car"), blocker.brain.GetState() == EGChaseState::Block && reachTime < 10.0f);
+	blocker.Run(2.0f);
+	TestTrue(TEXT("...and holds a place right in front of it"), FMath::Abs(blocker.situation.lead - blocker.profile.BlockLead) < 100.0f
+		&& FMath::Abs(blocker.GetAcross()) < 30.0f);
+	TestFalse(TEXT("...having gone around it, not through it"), blocker.bTouchedOutsideAttack);
+
+	// The player car changes lanes.
+	blocker.situation.playerOffset = 350.0f;
+	blocker.Run(1.5f);
+	TestTrue(TEXT("It follows the player car across the road"), blocker.brain.GetState() == EGChaseState::Block
+		&& FMath::Abs(blocker.GetAcross()) < 30.0f);
+	TestFalse(TEXT("A car that never rams does not lean back on the player car either"), blocker.visitedStates.Contains(EGChaseState::BrakeCheck));
+
+	TestTrue(TEXT("Its time in front runs out"), blocker.RunUntilFallingBack(blocker.profile.BlockTime));
+
+	// The pack takes the place back and sends the car to the back of the column on the side it drops down.
+	blocker.situation.bBlocks = false;
+	blocker.Run(1.5f);
+	const float columnSide = blocker.GetAcross() >= 0.0f ? 1.0f : -1.0f;
+	blocker.situation.formationLane = columnSide > 0.0f ? 1 : -1;
+	blocker.Run(20.0f);
+	TestTrue(TEXT("...and it goes back to its column"), blocker.brain.GetState() == EGChaseState::Shadow
+		&& FMath::Abs(blocker.situation.lead - blocker.profile.HoldLead) < 150.0f
+		&& FMath::Abs(blocker.GetAcross() - columnSide * blocker.profile.LaneSpacing) < 30.0f);
+	TestFalse(TEXT("...down the side of the player car, not through it"), blocker.bTouchedOutsideAttack);
+
+	// A car that rams, sent ahead straight from its column.
+	FGChaseTestRig checker;
+	checker.profile.Aggression = 1.0f;
+	checker.situation.bBlocks = true;
+	TestTrue(TEXT("A car in front that rams leans back on the player car"), checker.RunUntilAttacking(15.0f)
+		&& checker.brain.GetState() == EGChaseState::BrakeCheck);
+	checker.Run(4.0f);
+	TestTrue(TEXT("...until the two cars touch"), checker.hits >= 1);
+	TestTrue(TEXT("Its time in front runs out all the same"), checker.RunUntilFallingBack(checker.profile.BlockTime + 6.0f));
+	TestFalse(TEXT("It touches the player car only when it means to"), checker.bTouchedOutsideAttack);
+
+	// A profile that does not lean on the player car.
+	FGChaseTestRig polite;
+	polite.profile.Aggression = 1.0f;
+	polite.profile.BrakeCheckSpeed = 0.0f;
+	polite.situation.bBlocks = true;
+	polite.Run(polite.profile.BlockTime);
+	TestTrue(TEXT("With no brake check speed the car in front only gets in the way"), polite.brain.GetState() == EGChaseState::Block
+		&& !polite.visitedStates.Contains(EGChaseState::BrakeCheck) && polite.hits == 0 && !polite.bTouchedOutsideAttack);
+
+	// The place is given just as the road goes into a bend.
+	FGChaseTestRig bend;
+	bend.profile.AttackStyle = EGChaseAttackStyle::None;
+	bend.situation.flankSide = 1.0f;
+	bend.Run(6.0f);
+	bend.situation.flankSide = 0.0f;
+	bend.situation.bBlocks = true;
+	bend.situation.bRoadAllowsAttack = false;
+	bend.Run(3.0f);
+	TestTrue(TEXT("In a bend the car waits beside the player car instead of passing it"), bend.brain.GetState() == EGChaseState::Block
+		&& bend.situation.lead < bend.profile.ContactLength && FMath::Abs(bend.GetAcross()) > bend.profile.ContactWidth);
+	bend.situation.bRoadAllowsAttack = true;
+	bend.Run(2.5f);
+	TestTrue(TEXT("...and goes ahead once the road is straight"), bend.brain.GetState() == EGChaseState::Block
+		&& bend.situation.lead > bend.profile.ContactLength);
+	TestFalse(TEXT("...without touching the player car"), bend.bTouchedOutsideAttack);
+
+	// A second car in front.
+	FGChaseTestRig queued;
+	queued.profile.Aggression = 1.0f;
+	queued.situation.bBlocks = true;
+	queued.situation.formationRow = 1;
+	queued.Run(queued.profile.BlockTime);
+	TestTrue(TEXT("A second car in front runs a row ahead of the first"),
+		FMath::Abs(queued.situation.lead - (queued.profile.BlockLead + queued.profile.RowSpacing)) < 100.0f);
+	TestFalse(TEXT("...and leaves the leaning to the first"), queued.visitedStates.Contains(EGChaseState::BrakeCheck));
+
+	// A profile that never goes ahead.
+	FGChaseTestRig follower;
+	follower.profile.AttackStyle = EGChaseAttackStyle::None;
+	follower.profile.BlockTime = 0.0f;
+	follower.situation.bBlocks = true;
+	follower.Run(10.0f);
+	TestFalse(TEXT("With no time allowed in front the car stays behind the player car"), follower.visitedStates.Contains(EGChaseState::Block));
+	TestTrue(TEXT("...in its column"), follower.brain.GetState() == EGChaseState::Shadow
+		&& FMath::Abs(follower.situation.lead - follower.profile.HoldLead) < 150.0f);
 	return true;
 }
 

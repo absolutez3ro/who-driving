@@ -16,6 +16,7 @@
 #include "HAL/IConsoleManager.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "Vehicle/Collision/GCarContactSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogArcadeVehicle, Log, All);
 
@@ -29,6 +30,9 @@ namespace
 
 	// The counter-steer assist stays off below this forward speed, metres per second.
 	constexpr float counterSteerMinimumSpeed = 5.0f;
+
+	// Bodies of other cars one wheel looks through before it gives up finding the road.
+	constexpr int32 maxCarsUnderWheel = 3;
 
 	// Drive requests below this keep the standstill hold active.
 	constexpr float holdDriveDemandThreshold = 0.05f;
@@ -47,6 +51,10 @@ namespace
 
 	// Steepest nose-up or nose-down attitude the flight path may ask for, radians.
 	constexpr float trajectoryMaxPitch = 0.6f;
+
+	// Share of the grip a knock takes that the yaw assists give up as well. Low, so a knock shoves the car across the road
+	// and leaves the driver something to catch it with; only a hard one spins it.
+	constexpr float impactYawLooseness = 0.4f;
 
 	// Share of the creep velocity the standstill hold removes per step.
 	constexpr float standstillVelocityGain = 0.5f;
@@ -111,6 +119,14 @@ void UGArcadeVehicleComponent::TickComponent(float deltaTime, ELevelTick tickTyp
 	{
 		return;
 	}
+
+	// A knock loosens the tyres for a moment, so the car goes where the knock sends it instead of shrugging it off.
+	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
+	{
+		impactSlip.Hit(contacts->TakeKnock(*chassis), UGCarContactSubsystem::GetImpactSlipRules());
+	}
+
+	impactSlip.Tick(stepTime);
 
 	FGArcadeChassisFrame frame = CaptureChassisFrame(stepTime);
 	speedKmh = frame.velocity.Size() * GArcadeVehicleUnits::kilometersPerHourPerMeterPerSecond;
@@ -410,7 +426,7 @@ FCollisionQueryParams UGArcadeVehicleComponent::BuildSuspensionQueryParams() con
 
 void UGArcadeVehicleComponent::UpdateSuspension(FGArcadeChassisFrame& frame)
 {
-	const FCollisionQueryParams queryParams = BuildSuspensionQueryParams();
+	FCollisionQueryParams queryParams = BuildSuspensionQueryParams();
 	frame.groundedWheelCount = 0;
 	for (int32 wheelIndex = 0; wheelIndex < wheelStates.Num(); ++wheelIndex)
 	{
@@ -429,7 +445,7 @@ void UGArcadeVehicleComponent::UpdateSuspension(FGArcadeChassisFrame& frame)
 	}
 }
 
-void UGArcadeVehicleComponent::TraceWheel(int32 wheelIndex, const FGArcadeChassisFrame& frame, const FCollisionQueryParams& queryParams)
+void UGArcadeVehicleComponent::TraceWheel(int32 wheelIndex, const FGArcadeChassisFrame& frame, FCollisionQueryParams& queryParams)
 {
 	const UGArcadeVehicleTuning& tuningData = GetTuningData();
 	const FGArcadeSuspensionSettings& suspension = tuningData.Suspension;
@@ -446,28 +462,41 @@ void UGArcadeVehicleComponent::TraceWheel(int32 wheelIndex, const FGArcadeChassi
 	float hubDrop = travel;
 	FHitResult hit;
 	bool bHasHit = false;
-	if (suspension.TraceType == EGArcadeSuspensionTrace::Sphere)
+	const bool bSphereTrace = suspension.TraceType == EGArcadeSuspensionTrace::Sphere;
+	const float sphereRadius = radius * suspension.SphereTraceRadiusRatio;
+	if (bSphereTrace)
 	{
 		// The sphere bottom lines up with the tire bottom, so the sweep distance is the hub drop.
-		const float sphereRadius = radius * suspension.SphereTraceRadiusRatio;
 		runtime.traceStart = hubTopLocation - frame.up * (radius - sphereRadius);
 		runtime.traceEnd = runtime.traceStart - frame.up * travel;
-		bHasHit = GetWorld()->SweepSingleByChannel(hit, runtime.traceStart, runtime.traceEnd, FQuat::Identity,
-												   suspension.TraceChannel, FCollisionShape::MakeSphere(sphereRadius), queryParams);
-		if (bHasHit)
-		{
-			hubDrop = hit.bStartPenetrating ? 0.0f : hit.Distance;
-		}
 	}
 	else
 	{
 		runtime.traceStart = hubTopLocation;
 		runtime.traceEnd = hubTopLocation - frame.up * (travel + radius);
-		bHasHit = GetWorld()->LineTraceSingleByChannel(hit, runtime.traceStart, runtime.traceEnd, suspension.TraceChannel, queryParams);
-		if (bHasHit)
+	}
+
+	// The body of another car is not ground. A wheel that finds one looks through it at the road below,
+	// so the car is not lifted onto a car it is pressed against; the two bodies still collide.
+	for (int32 attempt = 0; attempt <= maxCarsUnderWheel; ++attempt)
+	{
+		bHasHit = bSphereTrace
+			? GetWorld()->SweepSingleByChannel(hit, runtime.traceStart, runtime.traceEnd, FQuat::Identity,
+											   suspension.TraceChannel, FCollisionShape::MakeSphere(sphereRadius), queryParams)
+			: GetWorld()->LineTraceSingleByChannel(hit, runtime.traceStart, runtime.traceEnd, suspension.TraceChannel, queryParams);
+		const UPrimitiveComponent* found = bHasHit ? hit.GetComponent() : nullptr;
+		if (!found || found->GetCollisionObjectType() != ECC_Vehicle)
 		{
-			hubDrop = hit.Distance - radius;
+			break;
 		}
+
+		queryParams.AddIgnoredComponent(found);
+		bHasHit = false;
+	}
+
+	if (bHasHit)
+	{
+		hubDrop = bSphereTrace ? (hit.bStartPenetrating ? 0.0f : hit.Distance) : hit.Distance - radius;
 	}
 
 	// Compression can exceed the travel when the tire is pressed past the bump stop.
@@ -772,7 +801,7 @@ void UGArcadeVehicleComponent::UpdateGroundedWheel(int32 wheelIndex, const FGArc
 	const bool bUsePhysicalSlides = tuningData.Drift.bUsePhysicalSlides;
 	const float handbrakeGripScale = bIsHandbrakeWheel && !bUsePhysicalSlides ? tuningData.Brakes.HandbrakeLateralGripMultiplier : 1.0f;
 	const float slideGripScale = bIsRear ? driftController.GetRearGripScale() : 1.0f;
-	const float lateralGrip = grip * FMath::Min(handbrakeGripScale, slideGripScale);
+	const float lateralGrip = grip * FMath::Min(handbrakeGripScale, slideGripScale) * impactSlip.GetGripShare();
 	const float frictionLimit = grip * state.normalLoad;
 
 	FGArcadeWheelSpinInput spinInput;
@@ -1053,7 +1082,8 @@ FVector UGArcadeVehicleComponent::ComputeGroundYawAssists(const FGArcadeChassisF
 
 	// Driving assists fade out during a slide. Scripted yaw is only supplied by the legacy drift mode.
 	float yawAcceleration = driftController.GetYawAcceleration();
-	const float gripScale = 1.0f - driftController.GetDriftBlend();
+	const float impactYawHold = FMath::Lerp(1.0f, impactSlip.GetGripShare(), impactYawLooseness);
+	const float gripScale = (1.0f - driftController.GetDriftBlend()) * impactYawHold;
 
 	const bool bCanAssistTurn = assists.bEnableTurnAssist && bHasSteeringInput && speed > corneringMinimumSpeed
 		&& wheelbase > UE_KINDA_SMALL_NUMBER;
@@ -1072,7 +1102,7 @@ FVector UGArcadeVehicleComponent::ComputeGroundYawAssists(const FGArcadeChassisF
 	}
 	if (assists.bEnableYawDamping && !bHasSteeringInput && !driftController.IsDrifting())
 	{
-		yawAcceleration -= yawRate * assists.YawDampingStrength;
+		yawAcceleration -= yawRate * assists.YawDampingStrength * impactYawHold;
 	}
 
 	FVector angularAcceleration = frame.up * yawAcceleration;
@@ -1101,7 +1131,7 @@ void UGArcadeVehicleComponent::ApplyAssistForces(const FGArcadeChassisFrame& fra
 		// Removing part of the sideways velocity every second makes the car follow its nose instead of washing wide.
 		const float lateralSpeed = FVector::DotProduct(frame.velocity, frame.right);
 		const float groundedFraction = static_cast<float>(frame.groundedWheelCount) / static_cast<float>(wheelStates.Num());
-		const float gripScale = (1.0f - driftController.GetDriftBlend()) * groundedFraction;
+		const float gripScale = (1.0f - driftController.GetDriftBlend()) * groundedFraction * impactSlip.GetGripShare();
 		const float lateralAcceleration = -lateralSpeed * assists.GripAssistRate * gripScale;
 		acceleration += frame.right * FMath::Clamp(lateralAcceleration, -assists.GripAssistMaxAcceleration, assists.GripAssistMaxAcceleration);
 	}

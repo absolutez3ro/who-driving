@@ -27,6 +27,9 @@ struct FGChasePackReport
 
 	// This kind of car takes turns beside the player car.
 	bool bTakesTurns = true;
+
+	// Has been beside the player car long enough to move ahead of it.
+	bool bWantsBlock = false;
 };
 
 // What the pack hands back to that car.
@@ -38,6 +41,9 @@ struct FGChasePackSlot
 
 	// 1 or -1 while this car has the turn beside the player car on its right or left side, 0 otherwise.
 	float flankSide = 0.0f;
+
+	// This car has the turn ahead of the player car, in its way. row is then its place in the queue there, 0 nearest to the player car.
+	bool bBlocks = false;
 
 	// Another car is waiting in the columns to take a turn.
 	bool bReliefWaiting = false;
@@ -67,12 +73,15 @@ struct FGChaseDodge
 
 // Keeps the chasing cars from acting as one and from driving into each other. The pack runs in two columns behind the player car.
 // The front car of a column takes a turn beside the player car, then drops to the back along the outside and the next one moves up.
+// A car that has been beside the player car for a while, or is ahead of it already, may take a turn right in front of it instead.
 // Only a few cars ram at a time. Knows nothing about the world, only the numbers the cars report.
 class WHOS_DRIVING_API FGChasePack
 {
 public:
 	// Records where car is and returns its place. time is in seconds and only has to keep increasing.
-	FGChasePackSlot Report(uint32 car, const FGChasePackReport& report, const FGChaseProfile& profile, double time, int32 maxAttackers, int32 maxFlankers);
+	// maxBlockers is how many cars may be ahead of the player car, in its way, at the same time.
+	FGChasePackSlot Report(uint32 car, const FGChasePackReport& report, const FGChaseProfile& profile, double time, int32 maxAttackers, int32 maxFlankers,
+		int32 maxBlockers = 0);
 
 	// True when car is chasing already or fewer than maxChasers cars are. maxChasers <= 0: no limit.
 	bool HasRoom(uint32 car, int32 maxChasers, double time) const;
@@ -117,19 +126,24 @@ private:
 		bool bFallingBack = false;
 		bool bObstacle = false;
 		bool bTakesTurns = true;
+		bool bWantsBlock = false;
+
+		// Has the turn ahead of the player car, and since when.
+		bool bBlocks = false;
+		double blockStartTime = 0.0;
 
 		// Holds a place ahead of the player car rather than behind it; the two groups queue separately.
 		bool bHoldsAhead = false;
 	};
 
-	// True for a car that has a row in a column: not on its turn, not on its way back, not an obstacle, and on its own side of the player car.
+	// True for a car that has a row in a column: not on a turn, not on its way back, not an obstacle, and on its own side of the player car.
 	static bool HoldsRow(const FGChasePackMember& member);
 
 	const FGChasePackMember* Find(uint32 car) const;
 	int32 CountLane(const FGChasePackMember& self, int32 lane) const;
 	int32 PickLane(const FGChasePackMember& self) const;
 	int32 RankInLane(const FGChasePackMember& self) const;
-	void UpdateTurns(double time, int32 maxFlankers, const FGChaseProfile& profile);
+	void UpdateTurns(double time, int32 maxFlankers, int32 maxBlockers, const FGChaseProfile& profile);
 
 	TArray<FGChasePackMember> members;
 

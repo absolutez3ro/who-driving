@@ -44,6 +44,24 @@ namespace
 	// A car the player car is catching up with keeps this many side clearances away from it.
 	constexpr float oncomingBerth = 1.4f;
 
+	// A car headed for the place ahead of the player car gives it up when it has not passed the player car in this many seconds.
+	constexpr float blockReachTime = 6.0f;
+
+	// How hard a car in front steers to stay in front of the player car, 0..1. Low enough for a quick swerve to get past it.
+	constexpr float blockUrgency = 0.4f;
+
+	// A car in front leans back on the player car only while it is this well lined up with it, in contact widths.
+	constexpr float brakeCheckAlignment = 0.6f;
+
+	// It leans on the player car for brakeCheckPressTime seconds and gives the whole thing up after brakeCheckTime.
+	constexpr float brakeCheckPressTime = 1.2f;
+	constexpr float brakeCheckTime = 5.0f;
+
+	// On its way to the place in front a car passes the player car this many side clearances away from it, and moves in
+	// only once it is this far clear of its nose, cm: a touch on a front corner turns the player car round.
+	constexpr float blockPassBerth = 1.3f;
+	constexpr float blockCutInMargin = 350.0f;
+
 	// 0..1 in, 0..1 out. Keeps most of a large error and fades a small one smoothly, so the car settles without hunting.
 	float EaseKeepLarge(float ratio)
 	{
@@ -69,6 +87,7 @@ bool FGChaseBrain::IsAttacking() const
 	case EGChaseState::AttackSlam:
 	case EGChaseState::LineUpShunt:
 	case EGChaseState::AttackShunt:
+	case EGChaseState::BrakeCheck:
 		return true;
 	default:
 		return false;
@@ -87,6 +106,11 @@ bool FGChaseBrain::HasTimedOut() const
 	return stateDuration >= 0.0f && stateTime >= stateDuration;
 }
 
+bool FGChaseBrain::WantsBlock(const FGChaseProfile& profile) const
+{
+	return profile.BlockTime > 0.0f && state == EGChaseState::Flank && bOnTurn && turnTime >= profile.BlockAfter;
+}
+
 float FGChaseBrain::GetCooldown(const FGChaseProfile& profile) const
 {
 	return FMath::Lerp(profile.CooldownMax, profile.CooldownMin, FMath::Clamp(profile.Aggression, 0.0f, 1.0f));
@@ -96,6 +120,7 @@ void FGChaseBrain::EndTurn()
 {
 	bOnTurn = false;
 	turnTime = 0.0f;
+	aheadTime = 0.0f;
 }
 
 void FGChaseBrain::RestAfterAttack(const FGChaseSituation& situation, const FGChaseProfile& profile)
@@ -127,7 +152,8 @@ void FGChaseBrain::UpdateContact(const FGChaseSituation& situation, const FGChas
 		contactTime = recentContactTimer > 0.0f ? contactTime + deltaTime : 0.0f;
 	}
 
-	if (!situation.bTouchingPlayer || (!situation.bRamLanded && contactTime <= shortContact))
+	// A car in front of the player car is there to be in its way: a touch does not send it off to the side.
+	if (!situation.bTouchingPlayer || (!situation.bRamLanded && contactTime <= shortContact) || IsBlocking())
 	{
 		return;
 	}
@@ -183,6 +209,16 @@ void FGChaseBrain::UpdateState(const FGChaseSituation& situation, const FGChaseP
 	if (bOnTurn)
 	{
 		turnTime += deltaTime;
+	}
+
+	// The pack has given this car the place ahead of the player car: it leaves for it from its column or from the player car's side.
+	const bool bFreeToBlock = state == EGChaseState::Approach || state == EGChaseState::Shadow || state == EGChaseState::Flank || state == EGChaseState::Wait;
+	if (situation.bBlocks && bFreeToBlock && bInRange && profile.BlockTime > 0.0f)
+	{
+		bOnTurn = true;
+		aheadTime = 0.0f;
+		EnterState(EGChaseState::Block, profile.BlockTime + blockReachTime);
+		decisionTimer = random.FRandRange(firstDecisionTime, FMath::Max(firstDecisionTime, profile.DecisionInterval));
 	}
 
 	switch (state)
@@ -332,6 +368,58 @@ void FGChaseBrain::UpdateState(const FGChaseSituation& situation, const FGChaseP
 			decisionTimer = random.FRandRange(firstDecisionTime, FMath::Max(firstDecisionTime, profile.DecisionInterval));
 		}
 		break;
+
+	case EGChaseState::Block:
+	{
+		const bool bAhead = situation.lead > profile.ContactLength;
+		aheadTime += bAhead ? deltaTime : 0.0f;
+
+		// The way there is closed when the car has not got ahead in a while, or has dropped behind the cars it left.
+		const bool bCannotReach = (aheadTime <= 0.0f && stateTime > blockReachTime)
+			|| situation.lead < -(profile.ContactLength + profile.RowSpacing);
+		if (!bInRange)
+		{
+			EndTurn();
+			EnterState(EGChaseState::Approach, -1.0f);
+		}
+		else if (!situation.bBlocks || situation.bHurt || HasTimedOut() || aheadTime > profile.BlockTime || bCannotReach)
+		{
+			// Its time in front is up: over to the side it is on, or to the one with more road, and down to the back of the pack.
+			EndTurn();
+			attackSide = FMath::Abs(across) > profile.ContactWidth ? SideOf(across) : (situation.playerOffset > 0.0f ? -1.0f : 1.0f);
+			EnterState(EGChaseState::FallBack, fallBackTime);
+		}
+		else if (bAhead && situation.formationRow == 0 && FMath::Abs(across) < profile.ContactWidth * brakeCheckAlignment)
+		{
+			decisionTimer -= deltaTime;
+			if (decisionTimer <= 0.0f)
+			{
+				decisionTimer = profile.DecisionInterval * random.FRandRange(0.75f, 1.25f);
+				const bool bMayBrakeCheck = bMayAttack && profile.AttackStyle != EGChaseAttackStyle::None && profile.BrakeCheckSpeed > 0.0f;
+				if (bMayBrakeCheck && random.FRand() < profile.Aggression)
+				{
+					EnterState(EGChaseState::BrakeCheck, brakeCheckTime);
+				}
+			}
+		}
+		break;
+	}
+
+	case EGChaseState::BrakeCheck:
+		aheadTime += deltaTime;
+		if (!bInRange)
+		{
+			EndTurn();
+			EnterState(EGChaseState::Approach, -1.0f);
+		}
+		else if (HasTimedOut() || contactTime > brakeCheckPressTime || !situation.bBlocks || !bMayAttack
+			|| situation.lead < profile.ContactLength * 0.5f || FMath::Abs(across) > profile.ContactWidth)
+		{
+			// It has held the player car up for long enough, or the player car has pulled out from behind it: back to the place in front.
+			EnterState(EGChaseState::Block, FMath::Max(profile.BlockTime - aheadTime, 0.0f) + blockReachTime);
+			decisionTimer = GetCooldown(profile);
+		}
+		break;
 	}
 }
 
@@ -441,6 +529,48 @@ FGChaseCommand FGChaseBrain::Update(const FGChaseSituation& situation, const FGC
 		wantedOffset = situation.playerOffset + attackSide * profile.SideClearance * 1.5f;
 		bKeepClearOfPlayer = false;
 		command.steerUrgency = 0.6f;
+		break;
+
+	case EGChaseState::Block:
+	{
+		// Right in front of the player car, following it across the road. The way there is past its side, well clear of it.
+		wantedLead = profile.BlockLead + rowShift;
+		wantedOffset = situation.playerOffset;
+
+		// It moves in once it is clear of the player car's nose, and not in a bend unless it is in front already.
+		const bool bMayMoveIn = situation.lead >= profile.ContactLength + blockCutInMargin
+			&& (situation.bRoadAllowsAttack || FMath::Abs(across) < clearWidth);
+		if (!bMayMoveIn)
+		{
+			// No passing in a bend either: the car waits beside the player car, where a touch is side to side.
+			if (!situation.bRoadAllowsAttack && situation.lead < profile.ContactLength)
+			{
+				wantedLead = FMath::Min(wantedLead, profile.FlankLead);
+			}
+
+			const float berth = profile.SideClearance * blockPassBerth;
+			float side = FMath::Abs(across) > 1.0f ? SideOf(across) : (attackSide != 0.0f ? attackSide : 1.0f);
+			const bool bBehindPlayer = situation.lead < -clearLength && FMath::Abs(across) < clearWidth;
+			if (bBehindPlayer && FMath::Abs(situation.playerOffset + side * berth) > profile.MaxLaneOffset)
+			{
+				side = -side;
+			}
+
+			wantedOffset = situation.playerOffset + side * berth;
+		}
+
+		bTight = true;
+		command.steerUrgency = blockUrgency;
+		break;
+	}
+
+	case EGChaseState::BrakeCheck:
+		// Back onto the player car's nose at a steady speed: a car that has to speed up again at the last moment arrives too fast.
+		directSpeed = situation.playerSpeed - profile.BrakeCheckSpeed;
+		bUseDirectSpeed = true;
+		wantedOffset = situation.playerOffset;
+		bKeepClearOfPlayer = false;
+		command.steerUrgency = blockUrgency;
 		break;
 
 	case EGChaseState::FallBack:
