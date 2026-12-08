@@ -6,6 +6,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Actor.h"
 #include "Components/SplineComponent.h"
+#include "Net/UnrealNetwork.h"
 #include "GNewCommoncar.h"
 #include "GEnemyBaseDataAsset.h"
 #include "GSpawnerDataAsset.h"
@@ -19,7 +20,7 @@ class WHOS_DRIVING_API AGEnemySpawner : public AActor
 	GENERATED_BODY()
 	
 public:
-
+	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	TObjectPtr<AAGSplineActor> splineOwnerRef;
 	TObjectPtr<USplineComponent> splineComponent;
 	UPROPERTY(EditAnywhere, Category = "Spawner")
@@ -31,15 +32,23 @@ public:
 	TObjectPtr<UGEnemyBaseDataAsset> commonCarData;
 	UFUNCTION(Server,Reliable)
 	void SpawnWave(int32 waveIndex);
+	UFUNCTION(Server, Reliable)
+	void HandleEnemyDamaged(float damageAmount, int32 waveNumber);
+	UPROPERTY(Replicated)
+	TArray<float> collectiveHp;
+	UPROPERTY(Replicated)
+	TArray<float> maxCollectiveHp;
+	UPROPERTY(Replicated)
+	int32 wavesKilled;
+	UPROPERTY(Replicated)
+	int32 lastCheckpoint;
 private:
-	void SpawnEnemy(int32 ind, int32 total);
+	void SpawnEnemy(int32 ind, int32 total, int32 waveIndex);
 	TArray<int32> waves;
 	float spawnDistance = 500.0f;
 	float roadWidth;
 	FTransform FindTransformToSpawn(int32 ind, int32 total);
 	AGPlayerCar* playerCarRef;
-	//UPROPERTY(ReplicatedUsing = VALUE)
-	TArray<TObjectPtr<AGNewCommoncar>> currentWave;
 	//OnWave
 	void GetPlayerCarRef();
 };

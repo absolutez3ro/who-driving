@@ -140,7 +140,7 @@ int32 AGGameState::GetEnemyKills() const
 }
 
 
-void AGGameState::HandleEnemyDeath(int32 scrapPrice, int32 indexInWave)
+void AGGameState::HandleEnemyDeath(int32 scrapPrice)
 {
 	PlusRepairParts(scrapPrice);
 	IncrementEnemiesKills();

@@ -102,6 +102,9 @@ public:
 	FCharacterUpgradeData characterUpgradeData;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Economic")
 	int32 moneyStored = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "balance")
+	bool singlePlayer = false;
 	UFUNCTION(BlueprintPure)
 	UGSaveFileManager* GetSaveManager() const;
 	UGAudioManagerSubsystem* GetAudioManager() const;

@@ -37,7 +37,7 @@ public:
 	void IncrementEnemiesKills();
 
 	UFUNCTION()
-	void HandleEnemyDeath(int32 scrapPrice, int32 indexInWave);
+	void HandleEnemyDeath(int32 scrapPrice);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnPlayerFinish();
