@@ -77,6 +77,9 @@ public:
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carDataSingle;
 	TObjectPtr<UGCarDataAsset> carData;
 	//speed level
 	UPROPERTY(ReplicatedUsing = OnRep_MaxSpeedLevel, BlueprintReadOnly, Category = "Vehicle|Upgrades")

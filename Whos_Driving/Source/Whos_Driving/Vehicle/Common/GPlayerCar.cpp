@@ -450,6 +450,13 @@ void AGPlayerCar::PostInitializeComponents()
 void AGPlayerCar::BeginPlay()
 {
 	Super::BeginPlay();
+
+	UGVehicleMovementComponent* movementComponent = Cast<UGVehicleMovementComponent>(GetVehicleMovementComponent());
+	if (movementComponent)
+	{
+		carDataSingle = movementComponent->carDataSingle;
+		carDataCoop =movementComponent->carDataCoop;
+	}
 	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
 	carData = carDataCoop;
 	if (GI)
@@ -490,7 +497,6 @@ void AGPlayerCar::BeginPlay()
 		seatingComponent->LogRepairAccessProblems();
 	}
 
-	UGVehicleMovementComponent* movementComponent = Cast<UGVehicleMovementComponent>(GetVehicleMovementComponent());
 	movementComponent->SubscribeOnDelegates();
 	SubscribeOnDelegates();
 	if (HasAuthority()) {

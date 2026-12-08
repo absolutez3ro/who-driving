@@ -7,6 +7,7 @@
 #include "GPlayerCar.h"
 #include "GVehicleEngineModule.h"
 #include "GVehicleSteeringWheelModule.h"
+#include "GGIWhosDriving.h"
 #include "GVehicleWheelModule.h"
 #include "GVehicleModuleComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -165,12 +166,20 @@ void UGVehicleMovementComponent::ServerSetArcadeInput_Implementation(const FGArc
 
 void UGVehicleMovementComponent::BeginPlay()
 {
-	Super::BeginPlay();
 	if (UsesArcadePhysics() && IsPhysicsStateCreated())
 	{
 		RecreatePhysicsState();
 	}
-
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	carData = carDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			carData = carDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in player car"));
+		}
+	}
 	if (carData)
 	{
 		//maxRPM
