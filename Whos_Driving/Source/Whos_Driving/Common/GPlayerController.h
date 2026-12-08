@@ -297,6 +297,9 @@ protected:
 	void TryToCallSkillcheck();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGSkillCheckDataAsset> skillCheckDataCoop;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGSkillCheckDataAsset> skillCheckDataSingle;
 	TObjectPtr<UGSkillCheckDataAsset> skillCheckData;
 private:
 	void RequestWindowToggle();

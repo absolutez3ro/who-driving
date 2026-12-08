@@ -2,6 +2,8 @@
 
 
 #include "AI/GEnemySpawner.h"
+#include "GGIWhosDriving.h"
+
 
 void AGEnemySpawner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -18,6 +20,18 @@ void AGEnemySpawner::BeginPlay()
 	wavesKilled = 0;
 	lastCheckpoint = 0;
 	Super::BeginPlay();
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	commonCarData = commonCarDataCoop;
+	spawnerData = spawnerDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			commonCarData = commonCarDataSingle;
+			spawnerData = spawnerDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in enemy spawner"));
+		}
+	}
 	if (spawnerData)
 	{
 		waves = spawnerData->waves;

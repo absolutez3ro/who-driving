@@ -117,6 +117,9 @@ public:
 	}
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEconomicDataAsset> levelsDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEconomicDataAsset> levelsDataSingle;
 	TObjectPtr<UGEconomicDataAsset> levelsData;
 
 protected:
@@ -132,6 +135,9 @@ protected:
 	TObjectPtr<AGEnemySpawner> enemySpawner;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carDataCoop;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carDataSingle;
 	TObjectPtr<UGCarDataAsset> carData;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")

@@ -215,6 +215,9 @@ protected:
 	int32 confirmedShots = 0;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGPlayersDataAsset> playerDataCoop;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UGPlayersDataAsset> playerDataSingle;
 	TObjectPtr<UGPlayersDataAsset> playerData;
 
 	UFUNCTION()

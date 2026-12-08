@@ -47,6 +47,17 @@ void AGPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 void AGPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	skillCheckData = skillCheckDataCoop;
+	skillCheckData = skillCheckDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			skillCheckData = skillCheckDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in player controller"));
+		}
+	}
 	pauseToggled = false;
 	bShowMouseCursor = false;
 	bEnableClickEvents = false;

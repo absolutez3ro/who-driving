@@ -450,6 +450,16 @@ void AGPlayerCar::PostInitializeComponents()
 void AGPlayerCar::BeginPlay()
 {
 	Super::BeginPlay();
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	carData = carDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			carData = carDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in player car"));
+		}
+	}
 	arcadeSteeringSource = FindComponentByClass<UGArcadeVehicleComponent>();
 	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
 	{

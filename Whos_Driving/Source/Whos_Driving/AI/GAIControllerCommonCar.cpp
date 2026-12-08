@@ -6,6 +6,7 @@
 #include "GPlayerCar.h"
 #include "Engine/DamageEvents.h"
 #include "Kismet/GameplayStatics.h"
+#include "GGIWhosDriving.h"
 #include "Components/SplineComponent.h"
 #include "AI/AGSplineActor.h"
 #include "ChaosVehicleMovementComponent.h"
@@ -107,6 +108,18 @@ void AGAIControllerCommonCar::BeginPlay()
 		UE_LOG(LogTemp, Error, TEXT("NO ROAD SPLINE ON MAP"));
 	}
 	// It is more memory efficient to copy them, surprisingly.
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	commonCarData = commonCarDataCoop;
+	commonData = commonDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			commonCarData = commonCarDataSingle;
+			commonData = commonDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in ai controller"));
+		}
+	}
 	if (commonCarData)
 		{
 		//movement

@@ -274,6 +274,13 @@ int32 UGGIWhosDriving::GetMoneyFromTime() const
 
 void UGGIWhosDriving::LoadEconomicData()
 {
+	if (singlePlayer)
+	{
+		economicData = economicDataSingle;
+	}else
+	{
+		economicData = economicDataCoop;
+	}
 	enemiesKillsToMoneyConversionRate = economicData->EnemiesKillsToMoneyConversionRate;
 	partsToMoneyConversionRate = economicData->PartsToMoneyConversionRate;
 	timeBonusMultiplier = economicData->TimeBonusMultiplier;
@@ -931,4 +938,10 @@ UGSaveFileManager* UGGIWhosDriving::GetSaveManager() const
 UGAudioManagerSubsystem* UGGIWhosDriving::GetAudioManager() const
 {
 	return GetSubsystem<UGAudioManagerSubsystem>();
+}
+
+
+void UGGIWhosDriving::OnRep_SinglePlayer()
+{
+	LoadEconomicData();
 }

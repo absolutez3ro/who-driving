@@ -41,9 +41,15 @@ public:
 	}
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGCommonEnemyDataAsset> commonCarDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGCommonEnemyDataAsset> commonCarDataSingle;
 	TObjectPtr<UGCommonEnemyDataAsset> commonCarData;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> commonDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> commonDataSingle;
 	TObjectPtr<UGEnemyBaseDataAsset> commonData;
 
 	UPROPERTY(Transient)

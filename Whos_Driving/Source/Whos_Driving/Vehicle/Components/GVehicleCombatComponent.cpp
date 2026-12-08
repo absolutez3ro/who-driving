@@ -138,6 +138,16 @@ void UGVehicleCombatComponent::BeginPlay()
 	{
 		SpawnLoadout();
 	}
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	playerData = playerDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			playerData = playerDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in player car"));
+		}
+	}
 	maxHealth = playerData->MaxHealth;
 	health = maxHealth;
 	regenCooldownSeconds = playerData->RegenCooldownSeconds;

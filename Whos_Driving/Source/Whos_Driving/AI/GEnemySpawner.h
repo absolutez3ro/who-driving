@@ -27,8 +27,14 @@ public:
 	TSubclassOf<AGNewCommoncar> enemyCarClass;
 	void BeginPlay() override;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGSpawnerDataAsset> spawnerDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGSpawnerDataAsset> spawnerDataSingle;
 	TObjectPtr<UGSpawnerDataAsset> spawnerData;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> commonCarDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> commonCarDataSingle;
 	TObjectPtr<UGEnemyBaseDataAsset> commonCarData;
 	UFUNCTION(Server,Reliable)
 	void SpawnWave(int32 waveIndex);

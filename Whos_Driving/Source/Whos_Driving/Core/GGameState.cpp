@@ -32,6 +32,18 @@ void AGGameState::SpawnSpawner()
 void AGGameState::BeginPlay()
 {
 	Super::BeginPlay();
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	carData = carDataCoop;
+	levelsData = levelsDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			levelsData = levelsDataSingle;
+			carData = carDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in game state"));
+		}
+	}
 	if (!GetWorld() || !levelsData)
 	{
 		UE_LOG(LogTemp, Error,

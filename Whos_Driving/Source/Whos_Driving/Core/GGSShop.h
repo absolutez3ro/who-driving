@@ -89,6 +89,9 @@ public:
 	UFUNCTION()
 	void OnRep_Money();
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGShopDataAsset> dataAssetCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGShopDataAsset> dataAssetSingle;
 	TObjectPtr<UGShopDataAsset> dataAsset;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Car")
 	TSubclassOf<AGPlayerCar> carClass;

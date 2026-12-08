@@ -10,6 +10,7 @@
 #include "Math/UnrealMathUtility.h"
 #include "GGameState.h"
 #include "HAL/IConsoleManager.h"
+#include "GGIWhosDriving.h"
 #include "Physics/PhysicsInterfaceCore.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Vehicle/Collision/GCarContactSubsystem.h"
@@ -46,6 +47,16 @@ namespace
 void AGNewCommoncar::BeginPlay()
 {
 	Super::BeginPlay();
+	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
+	baseData = baseDataCoop;
+	if (GI)
+	{
+		if (GI->singlePlayer)
+		{
+			baseData = baseDataSingle;
+			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in enemy car"));
+		}
+	}
 	maxHp = baseData->MaxHp;
 	currentHp = maxHp;
 	normalEnemyDropMin = baseData->normalEnemyDropMin;
@@ -196,7 +207,6 @@ void AGNewCommoncar::OnChassisHit(UPrimitiveComponent* hitComponent, AActor* oth
 		*GetName(), bSide ? TEXT("slam") : TEXT("shunt"), hitSpeed, extraSpeed);
 }
 
-// Called every frame
 void AGNewCommoncar::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);

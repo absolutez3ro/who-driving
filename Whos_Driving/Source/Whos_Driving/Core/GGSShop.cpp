@@ -73,6 +73,12 @@ void AGGSShop::BeginPlay()
 		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("NO GI")));
 		return;
 	}
+	dataAsset = dataAssetCoop;
+	if (gi->singlePlayer)
+	{
+		dataAsset = dataAssetSingle;
+		UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in gs shop"));
+	}
 	if (HasAuthority())
 	{
 		money = gi->moneyStored;

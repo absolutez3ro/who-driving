@@ -156,6 +156,10 @@ public:
 	TArray<FGVehicleModuleState> moduleStates;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGCarDataAsset> carDataSingle;
+
 	TObjectPtr<UGCarDataAsset> carData;
 
 

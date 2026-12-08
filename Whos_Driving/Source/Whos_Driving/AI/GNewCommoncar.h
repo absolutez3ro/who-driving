@@ -51,6 +51,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game Events")
 	FGOnDamaged OnDamaged;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> baseDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEnemyBaseDataAsset> baseDataSingle;
 	TObjectPtr<UGEnemyBaseDataAsset> baseData;
 
 	bool HasRecentPlayerContact(const AActor& player) const;

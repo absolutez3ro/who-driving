@@ -95,6 +95,9 @@ public:
 	FString GetSteamNickname() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEconomicDataAsset> economicDataCoop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
+	TObjectPtr<UGEconomicDataAsset> economicDataSingle;
 	TObjectPtr<UGEconomicDataAsset> economicData;
 	void FetchCarData();
 	FCarData& GetCarData() { return carData; }
@@ -102,9 +105,9 @@ public:
 	FCharacterUpgradeData characterUpgradeData;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Economic")
 	int32 moneyStored = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "balance")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance")
 	bool singlePlayer = false;
+	void OnRep_SinglePlayer();
 	UFUNCTION(BlueprintPure)
 	UGSaveFileManager* GetSaveManager() const;
 	UGAudioManagerSubsystem* GetAudioManager() const;
