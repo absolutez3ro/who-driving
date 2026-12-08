@@ -304,6 +304,7 @@ void AGPlayerController::EndSkillCheck(bool bSuccess)
 	if (bCanFinish && bSuccess)
 	{
 		ServerRequestRepair(repairModule);
+		OnSkillCheckSuccess.Broadcast();
 	}
 	else if (bCanFinish)
 	{
@@ -1158,6 +1159,21 @@ void AGPlayerController::HandleSecondTutorialStep()
 		EnableGameplayInput(subsystem);
 	}
 	bForceVehicleInputDisable = true;
+}
+
+void AGPlayerController::HandleThirdTutorialStep()
+{
+	bForceFireInputDisable = false;
+}
+
+void AGPlayerController::HandleFinishTutorialStep()
+{
+	bForceVehicleInputDisable = false;
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		EnableCarInput(subsystem);
+	}
 }
 
 AWhos_DrivingCharacter* AGPlayerController::GetChar()

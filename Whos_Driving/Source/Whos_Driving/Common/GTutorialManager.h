@@ -8,6 +8,8 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStarted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep2);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep3);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFinishStep);
 
 class UGMonologueDataAsset;
 class AGPlayerController;
@@ -42,12 +44,20 @@ public:
 	void HandleSeatChanged();
 	UFUNCTION()
 	void HandleTutorialEnemyDeath(int32 scrapPrice);
+	UFUNCTION()
+	void HandleSkillcheckSuccess();
 
 	UPROPERTY(BlueprintAssignable)
 	FOnTutorialStarted OnTutorialStarted;
 
 	UPROPERTY(BlueprintAssignable)
 	FOnStep2 OnStep2;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnStep3 OnStep3;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnFinishStep OnFinishStep;
 
 protected:
 	void BeginPlay() override;
@@ -69,7 +79,7 @@ protected:
 	TSubclassOf<AGNewCommoncar> tutorialEnemyClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
-	FName tutorialModule = FName("partDoor0");
+	FName tutorialModule;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
 	int32 tutorialEnemyShots = 2;
@@ -81,7 +91,9 @@ protected:
 	float tutorialShotsInterval = 1.5f;
 
 	TObjectPtr<AGNewCommoncar> tutorialEnemy;
+	FTimerHandle enemyTimer;
 
 private:
+	void NextStep();
 	TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* GetPairByIndex(TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>& map, int32 index);
 };

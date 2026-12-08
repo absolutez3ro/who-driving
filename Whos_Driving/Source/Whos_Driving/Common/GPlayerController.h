@@ -39,6 +39,7 @@ enum class EGCombatAction : uint8
 };
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FOnSkillCheck, FName, moduleId);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillCheckSuccess);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnPlayerWeaponAmmoChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGOnPlayerHealthChanged, float, health, float, maxHealth);
 
@@ -146,6 +147,8 @@ public:
 	bool pauseToggled=false;
 	UPROPERTY()
 	FOnSkillCheck OnSkillCheck;
+	UPROPERTY(BlueprintAssignable)
+	FOnSkillCheckSuccess OnSkillCheckSuccess;
 	// Fires when the ammunition in the hands changes, including another weapon or another character.
 	UPROPERTY(BlueprintAssignable, Category = "Combat|UI")
 	FGOnPlayerWeaponAmmoChanged OnWeaponAmmoChanged;
@@ -163,9 +166,12 @@ public:
 
 	UFUNCTION()
 	void HandleTutorialStarted();
-
 	UFUNCTION()
 	void HandleSecondTutorialStep();
+	UFUNCTION()
+	void HandleThirdTutorialStep();
+	UFUNCTION()
+	void HandleFinishTutorialStep();
 
 	UGVehicleCombatComponent* GetOwnedCombat() const;
 protected:

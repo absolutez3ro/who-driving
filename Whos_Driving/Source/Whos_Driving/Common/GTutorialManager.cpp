@@ -25,15 +25,7 @@ void AGTutorialManager::HandleCheckpoint(int32 checkpointIndex)
 {
 	if (currentStep == ETutorialStep::WASDControls)
 	{
-		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Black, TEXT("FIRST STEP COMPLETE"));
-		currentStepIndex++;
-		if (TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* pair = GetPairByIndex(tutorialSteps, currentStepIndex))
-		{
-			currentStep = pair->Key;
-			currentMonologue = pair->Value;
-			StartNewMonologue();
-			StartNewStep(currentStep);
-		}
+		NextStep();
 	}
 }
 
@@ -41,20 +33,24 @@ void AGTutorialManager::HandleSeatChanged()
 {
 	if (currentStep == ETutorialStep::ChangeSeating)
 	{
-		currentStepIndex++;
-		if (TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* pair = GetPairByIndex(tutorialSteps, currentStepIndex))
-		{
-			currentStep = pair->Key;
-			currentMonologue = pair->Value;
-			StartNewMonologue();
-			StartNewStep(currentStep);
-		}
+		NextStep();
 	}
 }
 
 void AGTutorialManager::HandleTutorialEnemyDeath(int32 scrapPrice)
 {
+	if (currentStep == ETutorialStep::EnemyKill)
+	{
+		NextStep();
+	}
+}
 
+void AGTutorialManager::HandleSkillcheckSuccess()
+{
+	if (currentStep == ETutorialStep::DoorRepair)
+	{
+		NextStep();
+	}
 }
 
 void AGTutorialManager::BeginPlay()
@@ -99,8 +95,23 @@ void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 			break;
 		}
 		case ETutorialStep::EnemyKill:
+		{
 			SpawnTutorialEnemy();
+			GetWorldTimerManager().SetTimer(enemyTimer, [this]()
+				{
+					OnStep3.Broadcast();
+				}, tutorialShotsInterval, false);
 			break;
+		}
+		case ETutorialStep::DoorRepair:
+		{
+			GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Green, TEXT("DOOR REPAIR STEP"));
+			break;
+		}
+		case ETutorialStep::Finish:
+		{
+			OnFinishStep.Broadcast();
+		}
 		default:
 			break;
 	}
@@ -124,6 +135,10 @@ void AGTutorialManager::SubscribeOnDelegates()
 	AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
 	OnTutorialStarted.AddDynamic(pc, &AGPlayerController::HandleTutorialStarted);
 	OnStep2.AddDynamic(pc, &AGPlayerController::HandleSecondTutorialStep);
+	OnStep3.AddDynamic(pc, &AGPlayerController::HandleThirdTutorialStep);
+	OnFinishStep.AddDynamic(pc, &AGPlayerController::HandleFinishTutorialStep);
+
+	pc->OnSkillCheckSuccess.AddDynamic(this, &AGTutorialManager::HandleSkillcheckSuccess);
 
 	AActor* actor = UGameplayStatics::GetActorOfClass(this, AGPlayerCar::StaticClass());
 	if (AGPlayerCar* car = Cast<AGPlayerCar>(actor))
@@ -176,6 +191,18 @@ void AGTutorialManager::SpawnTutorialEnemy()
 			TEXT("[Tutorial] No controller after FinishSpawningActor. Spawning default controller"));
 
 		enemy->SpawnDefaultController();
+	}
+}
+
+void AGTutorialManager::NextStep()
+{
+	currentStepIndex++;
+	if (TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* pair = GetPairByIndex(tutorialSteps, currentStepIndex))
+	{
+		currentStep = pair->Key;
+		currentMonologue = pair->Value;
+		StartNewMonologue();
+		StartNewStep(currentStep);
 	}
 }
 
