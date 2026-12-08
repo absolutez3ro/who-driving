@@ -865,7 +865,7 @@ void AGPlayerController::RequestWindowToggle()
 
 void AGPlayerController::RequestFireStart()
 {
-	if (IsLocalController())
+	if (IsLocalController() && !bForceFireInputDisable)
 	{
 		if (UGVehicleCombatComponent* combat = GetOwnedCombat())
 		{
@@ -1146,6 +1146,7 @@ void AGPlayerController::HandleTutorialStarted()
 	{
 		DisableGameplayInput(subsystem);
 	}
+	bForceFireInputDisable = true;
 }
 
 void AGPlayerController::HandleSecondTutorialStep()

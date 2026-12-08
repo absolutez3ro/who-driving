@@ -10,6 +10,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStarted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep2);
 
 class UGMonologueDataAsset;
+class AGPlayerController;
+class AGPlayerCar;
+class AGNewCommoncar;
 
 UENUM(BlueprintType)
 enum class ETutorialStep : uint8
@@ -37,6 +40,8 @@ public:
 	void HandleCheckpoint(int32 checkpointIndex);
 	UFUNCTION()
 	void HandleSeatChanged();
+	UFUNCTION()
+	void HandleTutorialEnemyDeath(int32 scrapPrice);
 
 	UPROPERTY(BlueprintAssignable)
 	FOnTutorialStarted OnTutorialStarted;
@@ -50,6 +55,8 @@ protected:
 	void StartNewMonologue();
 	void StartNewStep(ETutorialStep newStep);
 	void SubscribeOnDelegates();
+	
+	void SpawnTutorialEnemy();
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
@@ -57,6 +64,23 @@ protected:
 	TObjectPtr<UGMonologueDataAsset> currentMonologue = nullptr;
 	int32 currentStepIndex = 0;
 	ETutorialStep currentStep = ETutorialStep::None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Enemy")
+	TSubclassOf<AGNewCommoncar> tutorialEnemyClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	FName tutorialModule = FName("partDoor0");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	int32 tutorialEnemyShots = 2;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	float tutorialEnemyDamage = 10.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Enemy")
+	float tutorialShotsInterval = 1.5f;
+
+	TObjectPtr<AGNewCommoncar> tutorialEnemy;
 
 private:
 	TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* GetPairByIndex(TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>& map, int32 index);

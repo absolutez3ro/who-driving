@@ -49,6 +49,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGEnemyBaseDataAsset> baseData;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	bool bTutorialEnemy = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	FName tutorialTargetModule = FName("partDoor0");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	int32 tutorialShotCount = 5;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	float tutorialShotInterval = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	float tutorialDamage = 10.0f;
+
 protected:
 	void BeginPlay() override;
 

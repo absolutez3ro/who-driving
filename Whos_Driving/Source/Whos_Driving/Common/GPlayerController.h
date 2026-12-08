@@ -337,4 +337,5 @@ private:
 	TWeakObjectPtr<AWhos_DrivingCharacter> reviveTarget;
 	FTimerHandle reviveTimer;
 	bool bForceVehicleInputDisable = false;
+	bool bForceFireInputDisable = false;
 };
