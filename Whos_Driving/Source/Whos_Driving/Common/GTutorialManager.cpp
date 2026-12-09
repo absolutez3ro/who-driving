@@ -9,6 +9,8 @@
 #include "GPlayerCar.h"
 #include "GVehicleCombatComponent.h"
 #include "GNewCommoncar.h"
+#include "GGIWhosDriving.h"
+#include "GSaveFileManager.h"
 
 // Sets default values
 AGTutorialManager::AGTutorialManager()
@@ -110,6 +112,13 @@ void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 		}
 		case ETutorialStep::Finish:
 		{
+			if (UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance()))
+			{
+				if (UGSaveFileManager* SaveManager = GI->GetSaveManager())
+				{
+					SaveManager->MarkTutorialCompleted();
+				}
+			}
 			OnFinishStep.Broadcast();
 		}
 		default:
@@ -132,22 +141,24 @@ void AGTutorialManager::SubscribeOnDelegates()
 		}
 	}
 
-	AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
-	OnTutorialStarted.AddDynamic(pc, &AGPlayerController::HandleTutorialStarted);
-	OnStep2.AddDynamic(pc, &AGPlayerController::HandleSecondTutorialStep);
-	OnStep3.AddDynamic(pc, &AGPlayerController::HandleThirdTutorialStep);
-	OnFinishStep.AddDynamic(pc, &AGPlayerController::HandleFinishTutorialStep);
+	if (AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	{
+		OnTutorialStarted.AddDynamic(pc, &AGPlayerController::HandleTutorialStarted);
+		OnStep2.AddDynamic(pc, &AGPlayerController::HandleSecondTutorialStep);
+		OnStep3.AddDynamic(pc, &AGPlayerController::HandleThirdTutorialStep);
+		OnFinishStep.AddDynamic(pc, &AGPlayerController::HandleFinishTutorialStep);
+		pc->OnSkillCheckSuccess.AddDynamic(this, &AGTutorialManager::HandleSkillcheckSuccess);
 
-	pc->OnSkillCheckSuccess.AddDynamic(this, &AGTutorialManager::HandleSkillcheckSuccess);
+		if (UGVehicleCombatComponent* combat = pc->GetOwnedCombat())
+		{
+			combat->OnSeatChanged.AddDynamic(this, &AGTutorialManager::HandleSeatChanged);
+		}
+	}
 
 	AActor* actor = UGameplayStatics::GetActorOfClass(this, AGPlayerCar::StaticClass());
 	if (AGPlayerCar* car = Cast<AGPlayerCar>(actor))
 	{
 		OnStep2.AddDynamic(car, &AGPlayerCar::HandleSecondTutorialStep);
-	}
-	if (UGVehicleCombatComponent* combat = pc->GetOwnedCombat())
-	{
-		combat->OnSeatChanged.AddDynamic(this, &AGTutorialManager::HandleSeatChanged);
 	}
 }
 

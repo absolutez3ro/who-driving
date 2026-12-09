@@ -86,6 +86,16 @@ void UGSaveFileManager::LoadGameGameplayData()
 	}
 }
 
+void UGSaveFileManager::SaveGameGameplayData()
+{
+	if (!gameplaySave)
+	{
+		return;
+	}
+
+	UGameplayStatics::SaveGameToSlot(gameplaySave, gameplaySaveSlot, 0);
+}
+
 void UGSaveFileManager::SetFullScreen(TEnumAsByte<EWindowMode::Type> newMode)
 {
 	gameSettings->fullScreen = newMode;
@@ -173,4 +183,20 @@ void UGSaveFileManager::SetSFXVolume(float newSFXVolume)
 		GI->GetAudioManager()->SetSFXVolume(newSFXVolume);
 	}
 	SaveGameSettingsData();
+}
+
+void UGSaveFileManager::MarkTutorialCompleted()
+{
+	if (!gameplaySave)
+	{
+		return;
+	}
+
+	gameplaySave->bIsFirstLaunch = false;
+	if (UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance()))
+	{
+		GI->SetFirstLaunchFlag(false);
+	}
+
+	SaveGameGameplayData();
 }

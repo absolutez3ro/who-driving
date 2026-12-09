@@ -42,6 +42,8 @@ public:
 	void SetMusicVolume(float newMusicVolume);
 	UFUNCTION(BlueprintCallable, Category = "save")
 	void SetSFXVolume(float newSFXVolume);
+	UFUNCTION(BlueprintCallable, Category = "save")
+	void MarkTutorialCompleted();
 private:
 	void LoadGameSettingsData();
 	void SaveGameSettingsData();

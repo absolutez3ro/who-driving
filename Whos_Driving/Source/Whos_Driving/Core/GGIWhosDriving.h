@@ -120,6 +120,7 @@ public:
 	{
 		bIsFirstLaunch = bFlag;
 	}
+	UFUNCTION(BlueprintPure)
 	bool GetFirstLauchFlag() const
 	{
 		return bIsFirstLaunch;
