@@ -451,6 +451,7 @@ void AGPlayerCar::BeginPlay()
 {
 	Super::BeginPlay();
 
+
 	UGVehicleMovementComponent* movementComponent = Cast<UGVehicleMovementComponent>(GetVehicleMovementComponent());
 	if (movementComponent)
 	{

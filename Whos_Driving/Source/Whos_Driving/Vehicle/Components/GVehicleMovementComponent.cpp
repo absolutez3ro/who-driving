@@ -166,6 +166,7 @@ void UGVehicleMovementComponent::ServerSetArcadeInput_Implementation(const FGArc
 
 void UGVehicleMovementComponent::BeginPlay()
 {
+	Super::BeginPlay();
 	if (UsesArcadePhysics() && IsPhysicsStateCreated())
 	{
 		RecreatePhysicsState();
