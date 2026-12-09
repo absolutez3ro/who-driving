@@ -24,7 +24,10 @@ enum class ETutorialStep : uint8
 	ChangeSeating,
 	EnemyKill,
 	DoorRepair,
-	Finish
+	Finish,
+	ShopRepair,
+	ShopUpgrades,
+	End
 };
 
 
@@ -69,7 +72,7 @@ protected:
 	void SpawnTutorialEnemy();
 
 protected:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>> tutorialSteps; 
 	TObjectPtr<UGMonologueDataAsset> currentMonologue = nullptr;
 	int32 currentStepIndex = 0;
