@@ -402,7 +402,7 @@ void AGAIControllerCommonCar::StartShootDelay()
 	// Define your range, e.g., between 0.5s and 1.5s
 	const float randomDelay = FMath::RandRange(0.0f, 3.0f) + fireRate;
 	UE_LOG(LogTemp, Log, TEXT("shot timer started"));
-	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::Shoot, 1.0f, false);
+	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::Shoot, randomDelay, false);
 }
 
 void AGAIControllerCommonCar::Shoot_Implementation()
