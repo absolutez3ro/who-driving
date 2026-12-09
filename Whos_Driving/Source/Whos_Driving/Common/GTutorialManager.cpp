@@ -9,6 +9,8 @@
 #include "GPlayerCar.h"
 #include "GVehicleCombatComponent.h"
 #include "GNewCommoncar.h"
+#include "GGIWhosDriving.h"
+#include "GSaveFileManager.h"
 
 // Sets default values
 AGTutorialManager::AGTutorialManager()
@@ -110,6 +112,13 @@ void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 		}
 		case ETutorialStep::Finish:
 		{
+			if (UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance()))
+			{
+				if (UGSaveFileManager* SaveManager = GI->GetSaveManager())
+				{
+					SaveManager->MarkTutorialCompleted();
+				}
+			}
 			OnFinishStep.Broadcast();
 		}
 		default:
