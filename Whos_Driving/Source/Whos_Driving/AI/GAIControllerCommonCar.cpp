@@ -62,14 +62,18 @@ namespace
 			return;
 		}
 
+		// A car that another brain decides for is marked by its turn beside the player car alone.
 		const EGChaseState state = chaseDriver->GetState();
-		const bool bHitting = state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt || state == EGChaseState::BrakeCheck;
-		const bool bLiningUp = state == EGChaseState::Flank || state == EGChaseState::LineUpShunt || state == EGChaseState::Block;
+		const bool bRams = !chaseDriver->HasCustomBrain();
+		const bool bHitting = bRams && (state == EGChaseState::AttackSlam || state == EGChaseState::AttackShunt || state == EGChaseState::BrakeCheck);
+		const bool bLiningUp = bRams
+			? state == EGChaseState::Flank || state == EGChaseState::LineUpShunt || state == EGChaseState::Block
+			: chaseDriver->GetBrain().IsOnTurn();
 		const FColor color = bHitting ? FColor::Red : (bLiningUp ? FColor::Orange : FColor::Cyan);
 		const FGChaseSituation& situation = chaseDriver->GetSituation();
 		const TCHAR* turn = situation.flankSide > 0.0f ? TEXT("  [turn: right side]") : (situation.flankSide < 0.0f ? TEXT("  [turn: left side]") : TEXT(""));
 		const FString label = FString::Printf(TEXT("%s  %.0f km/h (wants %.0f%s%s)\nlead %.1f m  side %.1f m  %s column, row %d%s%s"),
-			*StaticEnum<EGChaseState>()->GetNameStringByValue(static_cast<int64>(state)),
+			*chaseDriver->GetBrain().GetStateName(),
 			speedKmh,
 			chaseDriver->GetTargetSpeed() * centimetersPerSecondToKmh,
 			chaseDriver->GetSpeedLimit() != EGChaseSpeedLimit::None ? TEXT(", ") : TEXT(""),
@@ -138,17 +142,17 @@ void AGAIControllerCommonCar::BeginPlay()
 		playerSpeedThershhold = commonCarData->playerSpeedThershhold;
 		allowedDistanceFromPlayer = commonCarData->allowedDistanceFromPlayer;
 		//combat
-		fireRate = commonCarData->FireRate;
+		fireRate = commonCarData->GetShotInterval();
 		hitChance = commonCarData->HitChance;
 		minDamage = commonCarData->MinDamage;
 		maxDamage = commonCarData->MaxDamage;
-		weights.Add(commonCarData->WheelWeight);
-		weights.Add(commonCarData->DoorWeight);
-		weights.Add(commonCarData->BaseHealthWeight);
-		weights.Add(commonCarData->SteeringWeight);
-		weights.Add(commonCarData->EngineWeight);
-		weights.Add(commonCarData->ElectronicsWeight);
+		for (int32 target = 0; target < static_cast<int32>(EGEnemyShotTarget::Count); ++target)
+		{
+			weights.Add(commonCarData->GetTargetWeight(static_cast<EGEnemyShotTarget>(target)));
+		}
+
 		// Must match the module ids created in AGPlayerCar; door ids are also the BP_GPlayerCar component names.
+		// The groups are in the order of EGEnemyShotTarget, as the weights are; base health has no modules.
 		moduleNames[0].Add(FName(TEXT("Wheel_0")));
 		moduleNames[0].Add(FName(TEXT("Wheel_1")));
 		moduleNames[0].Add(FName(TEXT("Wheel_2")));
@@ -261,8 +265,7 @@ void AGAIControllerCommonCar::Tick(float deltaSeconds)
 		return;
 	}
 
-	static const FGChaseProfile defaultProfile;
-	const FGChaseProfile& profile = commonCarData ? commonCarData->Chase : defaultProfile;
+	const FGChaseProfile& profile = GetChaseProfile();
 	AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(car);
 
 	chaseDriver.Drive(*car, *playerCarRef, *splineComponent, profile, enemyCar ? enemyCar->GetHealthShare() : 1.0f, deltaSeconds);
@@ -399,30 +402,60 @@ void AGAIControllerCommonCar::TutorialShoot()
 
 void AGAIControllerCommonCar::StartShootDelay()
 {
-	// Define your range, e.g., between 0.5s and 1.5s
-	const float randomDelay = FMath::RandRange(0.0f, 3.0f) + fireRate;
 	UE_LOG(LogTemp, Log, TEXT("shot timer started"));
-	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::Shoot, randomDelay, false);
+	GetWorldTimerManager().SetTimer(shootDelayHandle, this, &AGAIControllerCommonCar::Shoot, fireRate, false);
 }
 
 void AGAIControllerCommonCar::Shoot_Implementation()
 {
-	if (!IsValid(GetPawn()) || !commonCarData || chaseDriver.IsWrecked())
+	if (FireShot())
+	{
+		StartShootDelay();
+	}
+}
+
+void AGAIControllerCommonCar::AnnounceShot(bool bHit)
+{
+	AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(GetPawn());
+	if (!enemyCar)
 	{
 		return;
+	}
+
+	if (bHit)
+	{
+		enemyCar->PlayShotSound(hitSound);
+	}
+	else
+	{
+		enemyCar->PlayMissSound(missSound);
+	}
+}
+
+const FGChaseProfile& AGAIControllerCommonCar::GetChaseProfile() const
+{
+	static const FGChaseProfile defaultProfile;
+	return commonCarData ? commonCarData->Chase : defaultProfile;
+}
+
+bool AGAIControllerCommonCar::FireShot()
+{
+	if (!IsValid(GetPawn()) || !commonCarData || chaseDriver.IsWrecked())
+	{
+		return false;
 	}
 	UE_LOG(LogTemp, Log, TEXT("Trying to shoot"));
 	AGGameState* gs = GetWorld()->GetGameState<AGGameState>();
 	if (!(gs))
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red, FString::Printf(TEXT("NO GS IN ENEMY AI")));
-		return;
+		return false;
 	}
 	if (gs->RaceFinished)
 	{
 
 		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red, FString::Printf(TEXT("SHOT ABORTED RACE FINISHED")));
-		return;
+		return false;
 	}
 	TArray<AActor*> availableTargets;
 
@@ -455,12 +488,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 			continue;
 		}
 
-		const float distanceSquared = FVector::DistSquared(
-			enemyLocation,
-			target->GetActorLocation()
-		);
-
-		if (distanceSquared > FMath::Square(hitRange))
+		if (!commonCarData->IsInHitRange(enemyLocation, target->GetActorLocation()))
 		{
 			continue;
 		}
@@ -470,8 +498,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 	if (visibleTargets.Num() == 0)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Enemy] No visible player targets"));
-		StartShootDelay();
-		return;
+		return true;
 	}
 
 	AActor* targetActor = visibleTargets[
@@ -481,20 +508,15 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 	if (FMath::RandRange(0.0f, 1.0f) > hitChance)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Enemy] Missed"));
-
-		if (AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(GetPawn()))
-		{
-			enemyCar->PlayMissSound_Implementation(missSound);
-		}
-
-		StartShootDelay();
-		return;
+		AnnounceShot(false);
+		return true;
 	}
 
 	const float damage = FMath::RandRange(minDamage, maxDamage);
 
 	if (AGPlayerCar* targetCar = Cast<AGPlayerCar>(targetActor))
 	{
+		const int32 baseHealthGroup = static_cast<int32>(EGEnemyShotTarget::BaseHealth);
 		TArray<FName> shootableModuleNames[6];
 		TArray<int32> shootableGroupIndices;
 
@@ -523,7 +545,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 			}
 		}
 
-		shootableGroupIndices.Add(5);
+		shootableGroupIndices.Add(baseHealthGroup);
 
 		float totalWeight = 0.f;
 
@@ -534,8 +556,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 
 		if (totalWeight <= 0.f)
 		{
-			StartShootDelay();
-			return;
+			return true;
 		}
 
 		const float randomWeight = FMath::RandRange(0.f, totalWeight);
@@ -553,7 +574,7 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 			}
 		}
 
-		if (targetGroupIndex == 5)
+		if (targetGroupIndex == baseHealthGroup)
 		{
 			//playerCarRef->TakeDamage(damage, FDamageEvent(), nullptr, this);
 			UE_LOG(LogTemp, Log, TEXT("hit main hp %f"), damage);
@@ -595,12 +616,8 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 		);
 	}
 
-	if (AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(GetPawn()))
-	{
-		enemyCar->PlayShotSound_Implementation(hitSound);
-	}
-
-	StartShootDelay();
+	AnnounceShot(true);
+	return true;
 }
 
 void AGAIControllerCommonCar::DriveAlongSpline(float DeltaSeconds)

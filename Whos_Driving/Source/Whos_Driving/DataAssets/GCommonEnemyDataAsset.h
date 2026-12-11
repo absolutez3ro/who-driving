@@ -7,6 +7,18 @@
 #include "AI/Chase/GChaseTypes.h"
 #include "GCommonEnemyDataAsset.generated.h"
 
+// What a shot at the player car can land on. The enemy controller keeps its module groups in this order.
+enum class EGEnemyShotTarget : uint8
+{
+	Wheels,
+	Doors,
+	Steering,
+	Engine,
+	Electronics,
+	BaseHealth,
+	Count
+};
+
 /**
  * 
  */
@@ -15,6 +27,15 @@ class WHOS_DRIVING_API UGCommonEnemyDataAsset : public UDataAsset
 {
 	GENERATED_BODY()
 public:
+	// Seconds between two shots: FireRate, or one second when FireRate is not set.
+	float GetShotInterval() const;
+
+	// How often a shot lands on that part of the player car, against the other parts.
+	float GetTargetWeight(EGEnemyShotTarget target) const;
+
+	// True when a target at that place is close enough to shoot at from the other one.
+	bool IsInHitRange(const FVector& from, const FVector& target) const;
+
 	// Which driving logic this enemy runs. Legacy is the old spline follower set up under "movement".
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
 	EGEnemyDriver Driver = EGEnemyDriver::Chase;
@@ -44,8 +65,10 @@ public:
 	float playerSpeedThershhold = 10.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "movement")
 	float allowedDistanceFromPlayer;
+	// How far the enemy shoots, cm.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
-	float hitRange = 500000.0f;
+	float hitRange = 50000.0f;
+	// Seconds between two shots.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
 	float FireRate;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")

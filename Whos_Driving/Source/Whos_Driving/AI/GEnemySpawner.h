@@ -25,6 +25,13 @@ public:
 	TObjectPtr<USplineComponent> splineComponent;
 	UPROPERTY(EditAnywhere, Category = "Spawner")
 	TSubclassOf<AGNewCommoncar> enemyCarClass;
+
+	// BUS-IK. Spawned by "busWaves" of the spawner data asset and by the console command wd.AI.SpawnBus.
+	UPROPERTY(EditAnywhere, Category = "Spawner")
+	TSubclassOf<AGNewCommoncar> busCarClass;
+
+	// Development, server only: puts that many BUS-IK on the road behind the player car at once. They belong to no wave.
+	void SpawnBuses(int32 count);
 	void BeginPlay() override;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGSpawnerDataAsset> spawnerDataCoop;
@@ -49,8 +56,10 @@ public:
 	UPROPERTY(Replicated)
 	int32 lastCheckpoint;
 private:
-	void SpawnEnemy(int32 ind, int32 total, int32 waveIndex);
+	// waveIndex INDEX_NONE: the car belongs to no wave.
+	void SpawnEnemy(TSubclassOf<AGNewCommoncar> carClass, int32 ind, int32 total, int32 waveIndex);
 	TArray<int32> waves;
+	TArray<int32> busWaves;
 	float spawnDistance = 500.0f;
 	float roadWidth;
 	FTransform FindTransformToSpawn(int32 ind, int32 total);
