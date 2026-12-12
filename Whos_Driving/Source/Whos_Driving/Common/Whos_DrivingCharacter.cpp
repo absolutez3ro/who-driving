@@ -19,7 +19,7 @@ AWhos_DrivingCharacter::AWhos_DrivingCharacter()
 {
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(55.f, 96.0f);
-	
+	SetActorTickEnabled(false);
 	// Create the first person mesh that will be viewed only by this character's owner
 	firstPersonMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("First Person Mesh"));
 

@@ -8,6 +8,7 @@
 #include "CollisionShape.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
+#include "Net/UnrealNetwork.h"
 #include "Curves/CurveFloat.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/HitResult.h"
@@ -60,6 +61,8 @@ namespace
 	constexpr float standstillVelocityGain = 0.5f;
 }
 
+
+
 UGArcadeVehicleComponent::UGArcadeVehicleComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -110,11 +113,17 @@ void UGArcadeVehicleComponent::TickComponent(float deltaTime, ELevelTick tickTyp
 			vehicleInput.steering = 0.0f;
 		}
 	}
+	const float stepTime = FMath::Min(deltaTime, maxSimulationStep);
+	impactSlip.Tick(stepTime);
+
+	FGArcadeChassisFrame frame = CaptureChassisFrame(stepTime);
+	speedKmh = frame.velocity.Size() * GArcadeVehicleUnits::kilometersPerHourPerMeterPerSecond;
+	forwardSpeedKmh = frame.forwardSpeed * GArcadeVehicleUnits::kilometersPerHourPerMeterPerSecond;
+
 	if (!CanSimulate())
 	{
 		return;
 	}
-	const float stepTime = FMath::Min(deltaTime, maxSimulationStep);
 	if (stepTime <= UE_KINDA_SMALL_NUMBER)
 	{
 		return;
@@ -126,12 +135,7 @@ void UGArcadeVehicleComponent::TickComponent(float deltaTime, ELevelTick tickTyp
 		impactSlip.Hit(contacts->TakeKnock(*chassis), UGCarContactSubsystem::GetImpactSlipRules());
 	}
 
-	impactSlip.Tick(stepTime);
-
-	FGArcadeChassisFrame frame = CaptureChassisFrame(stepTime);
-	speedKmh = frame.velocity.Size() * GArcadeVehicleUnits::kilometersPerHourPerMeterPerSecond;
-	forwardSpeedKmh = frame.forwardSpeed * GArcadeVehicleUnits::kilometersPerHourPerMeterPerSecond;
-
+	
 	RefreshWheelParameters(frame);
 	UpdateSuspension(frame);
 	UpdateDrift(frame);
