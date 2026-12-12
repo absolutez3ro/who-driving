@@ -19,6 +19,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthUpdate, float, health, flo
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnZeroHealth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRevive);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSeatChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnAimingChanged);
 
 USTRUCT(BlueprintType)
 struct FGVehicleWindowState
@@ -40,6 +41,8 @@ class WHOS_DRIVING_API UGVehicleCombatComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	UFUNCTION(BlueprintPure)
+	float GetCurrentSpread();
 	TArray<TObjectPtr<AGVehicleWeapon>>& GetWeapons();
 	UGVehicleCombatComponent();
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& outLifetimeProps) const override;
@@ -160,6 +163,8 @@ public:
 	FOnRevive OnRevive;
 
 	UPROPERTY(BlueprintAssignable)
+	FOnAimingChanged onAimingChanged;
+	UPROPERTY(BlueprintAssignable)
 	FOnSeatChanged OnSeatChanged;
 
 	// Weapon order matches AGPlayerController::weaponSelectActions.
@@ -230,7 +235,6 @@ protected:
 	void OnRep_Window();
 	UFUNCTION()
 	void OnRep_Health();
-
 private:
 	AWhos_DrivingCharacter* GetCharacter() const;
 	AGPlayerController* GetPlayerController() const;
