@@ -10,6 +10,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStarted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep2);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStep3);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFinishStep);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialEnd);
 
 class UGMonologueDataAsset;
 class AGPlayerController;
@@ -27,7 +28,20 @@ enum class ETutorialStep : uint8
 	Finish,
 	ShopRepair,
 	ShopUpgrades,
+	ClickFinish,
 	End
+};
+
+USTRUCT(BlueprintType)
+struct FTutorialStepEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	ETutorialStep step;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TObjectPtr<UGMonologueDataAsset> monologue;
 };
 
 
@@ -51,18 +65,21 @@ public:
 	void HandleSkillcheckSuccess();
 	UFUNCTION(BlueprintCallable)
 	void HandleRepairButton();
+	UFUNCTION(BlueprintCallable)
+	void HandleUpgradeButton();
+	UFUNCTION(BlueprintCallable)
+	void HandleFinishButton();
 
 	UPROPERTY(BlueprintAssignable)
 	FOnTutorialStarted OnTutorialStarted;
-
 	UPROPERTY(BlueprintAssignable)
 	FOnStep2 OnStep2;
-
 	UPROPERTY(BlueprintAssignable)
 	FOnStep3 OnStep3;
-
 	UPROPERTY(BlueprintAssignable)
 	FOnFinishStep OnFinishStep;
+	UPROPERTY(BlueprintAssignable)
+	FOnTutorialEnd OnTutorialEnd;
 
 	UFUNCTION(BlueprintPure)
 	ETutorialStep GetCurrentStep() const
@@ -81,7 +98,7 @@ protected:
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
-	TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>> tutorialSteps; 
+	TArray<FTutorialStepEntry> tutorialSteps;
 	TObjectPtr<UGMonologueDataAsset> currentMonologue = nullptr;
 	int32 currentStepIndex = 0;
 	ETutorialStep currentStep = ETutorialStep::None;
@@ -106,5 +123,4 @@ protected:
 
 private:
 	void NextStep();
-	TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* GetPairByIndex(TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>& map, int32 index);
 };
