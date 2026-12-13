@@ -65,11 +65,15 @@ void AGTutorialManager::StartFirstMonologue()
 {
 	SubscribeOnDelegates();
 	OnTutorialStarted.Broadcast();
-	currentStep = ETutorialStep::WASDControls;
+	if (TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* pair = GetPairByIndex(tutorialSteps, 0))
+	{
+		currentStep = pair->Key;
+		currentMonologue = pair->Value;
+	}
 	if (UGMonologueSubsystem* monologueManager = GetGameInstance()->GetSubsystem<UGMonologueSubsystem>())
 	{
 		monologueManager->OnMonologueFinished.AddDynamic(this, &AGTutorialManager::HandleMonologueFinished);
-		currentMonologue = tutorialSteps.FindRef(currentStep);
+		//currentMonologue = tutorialSteps.FindRef(currentStep);
 		monologueManager->StartMonologue(currentMonologue);
 	}
 }
