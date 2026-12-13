@@ -49,6 +49,8 @@ public:
 	void HandleTutorialEnemyDeath(int32 scrapPrice);
 	UFUNCTION()
 	void HandleSkillcheckSuccess();
+	UFUNCTION(BlueprintCallable)
+	void HandleRepairButton();
 
 	UPROPERTY(BlueprintAssignable)
 	FOnTutorialStarted OnTutorialStarted;

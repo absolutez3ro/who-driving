@@ -55,6 +55,14 @@ void AGTutorialManager::HandleSkillcheckSuccess()
 	}
 }
 
+void AGTutorialManager::HandleRepairButton()
+{
+	if (currentStep == ETutorialStep::ShopRepair)
+	{
+		NextStep();
+	}
+}
+
 void AGTutorialManager::BeginPlay()
 {
 	Super::BeginPlay();
