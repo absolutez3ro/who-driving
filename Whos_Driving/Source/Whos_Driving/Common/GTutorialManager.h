@@ -64,6 +64,12 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnFinishStep OnFinishStep;
 
+	UFUNCTION(BlueprintPure)
+	ETutorialStep GetCurrentStep() const
+	{
+		return currentStep;
+	}
+
 protected:
 	void BeginPlay() override;
 	void StartFirstMonologue();
