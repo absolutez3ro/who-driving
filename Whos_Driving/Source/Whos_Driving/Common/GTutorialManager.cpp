@@ -73,7 +73,6 @@ void AGTutorialManager::StartFirstMonologue()
 	if (UGMonologueSubsystem* monologueManager = GetGameInstance()->GetSubsystem<UGMonologueSubsystem>())
 	{
 		monologueManager->OnMonologueFinished.AddDynamic(this, &AGTutorialManager::HandleMonologueFinished);
-		//currentMonologue = tutorialSteps.FindRef(currentStep);
 		monologueManager->StartMonologue(currentMonologue);
 	}
 }

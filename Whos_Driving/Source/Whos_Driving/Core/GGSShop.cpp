@@ -47,6 +47,7 @@ void AGGSShop::SpawnCar()
 		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::White, FString::Printf(TEXT(" ammo level pistol %i"), gi->characterUpgradeData.ammoLevelPistol));
 		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::White, FString::Printf(TEXT(" ammo level rifle %i"), gi->characterUpgradeData.ammoLevelRifle));
 		car->ApplyModuleStates();
+		TryToTutorialDamage();
 		OnRep_Car();
 	}
 	else
@@ -59,6 +60,36 @@ void AGGSShop::OnRep_Car()
 {
 	OnCarSpawned.Broadcast();
 }
+
+
+void AGGSShop::CheckIsItTutorial()
+{
+	UWorld* world = GetWorld();
+	const FString levelName = world->GetMapName();
+	if (levelName.Contains(TEXT("Tutorial"), ESearchCase::IgnoreCase))
+	{
+		bIsTutorial = true;
+		money = 1000;
+	}
+}
+
+void AGGSShop::TryToTutorialDamage()
+{
+	if (!car || !HasAuthority())
+	{
+		return;
+	}
+
+	if (!bIsTutorial)
+	{
+		return;
+	}
+
+	const FName moduleToDamage = TEXT("Engine");
+	const float damageAmount = 30.0f;
+	car->DamageModule(moduleToDamage, damageAmount);
+}
+
 
 void AGGSShop::OnRep_Money()
 {
@@ -73,6 +104,7 @@ void AGGSShop::BeginPlay()
 		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("NO GI")));
 		return;
 	}
+	CheckIsItTutorial();
 	dataAsset = dataAssetCoop;
 	if (gi->singlePlayer)
 	{
@@ -81,7 +113,10 @@ void AGGSShop::BeginPlay()
 	}
 	if (HasAuthority())
 	{
-		money = gi->moneyStored;
+		if (!bIsTutorial)
+		{
+			money = gi->moneyStored;
+		}
 		magazineLevelPistol = gi->characterUpgradeData.ammoLevelPistol;
 		magazineLevelRifle = gi->characterUpgradeData.ammoLevelRifle;
 		damageLevelPistol = gi->characterUpgradeData.damageLevelPistol;
