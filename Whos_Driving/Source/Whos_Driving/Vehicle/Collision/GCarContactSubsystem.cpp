@@ -567,7 +567,7 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 			ram.rammer = rammer;
 			ram.target = target;
 			ram.time = now;
-			UE_CLOG(contactDebugVariable.GetValueOnGameThread() != 0, LogCarContact, Log, TEXT("ram: %s drove into %s at %.0f cm/s"),
+			UE_LOG(LogCarContact, Log, TEXT("ram: %s drove into %s at %.0f cm/s"),
 				*GetNameSafe(rammer->GetOwner()), *GetNameSafe(target->GetOwner()), report.speed);
 			OnCarRammed.Broadcast(rammer, target, report.speed);
 		}

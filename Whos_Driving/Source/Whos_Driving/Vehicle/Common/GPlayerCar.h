@@ -85,6 +85,8 @@ class WHOS_DRIVING_API AGPlayerCar : public AWheeledVehiclePawn
 	GENERATED_BODY()
 	
 public:
+	UFUNCTION(Server, Reliable)
+	void OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed);
 	UFUNCTION(BlueprintPure)
 	float GetCarSpeed() const;
 	AGPlayerCar(const FObjectInitializer& objectInitializer);
@@ -225,7 +227,6 @@ protected:
 	void StartAutoBreaking();
 protected:
 
-
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> throttleAction;
 
@@ -287,7 +288,13 @@ protected:
 	bool bIsAutoBreaking = false;
 private:
 	float GetAmmoTrayExtension() const;
-
 	FVector ammoTrayClosedLocation = FVector::ZeroVector;
 	float ammoTrayProgress = 0.0f;
+	FDelegateHandle ramHandle;
+	float playerRamModifier = 0.5f;
+	float ramBaseDamageDoor = 5.0f;
+	float ramMinSpeed = 500.0f;
+	float ramBaseDamageEngine = 5.0f;
+	float ramBaseDamageElectrician = 5.0f;
+	float speedDamageMultiplyerMaximum = 2.0f;
 };

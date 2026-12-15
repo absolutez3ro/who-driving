@@ -170,4 +170,18 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "SkillCheck", meta = (ClampMin = "0.0", ClampMax = "100.0"))
 	float FailureDamagePercent;
+
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float playerRamModifier=0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float ramMinSpeed = 500.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float ramBaseDamageDoor = 5.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float ramBaseDamageEngine = 5.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float ramBaseDamageElectrician = 5.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float speedDamageMultiplyerMaximum = 2.0f;
 };
