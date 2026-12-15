@@ -176,12 +176,22 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
 	float ramMinSpeed = 500.0f;
-	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Car")
 	float ramBaseDamageDoor = 5.0f;
-	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Car")
 	float ramBaseDamageEngine = 5.0f;
-	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Car")
 	float ramBaseDamageElectrician = 5.0f;
-	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Car")
 	float speedDamageMultiplyerMaximum = 2.0f;
+
+
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Wall")
+	float wallRamBaseDamageDoor = 5.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Wall")
+	float wallRamBaseDamageEngine = 5.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Wall")
+	float wallRamBaseDamageElectrician = 5.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram|Wall")
+	float wallRamBaseDamageSteering = 5.0f;
 };

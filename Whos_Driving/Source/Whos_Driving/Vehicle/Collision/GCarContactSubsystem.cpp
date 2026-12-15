@@ -99,7 +99,7 @@ namespace
 	}
 
 	// Seconds one car has to stay off another before driving into it again counts as a new ram.
-	constexpr double ramRepeatTime = 0.5;
+	constexpr double ramRepeatTime = 1.0f;
 
 	// A direction of travel older than this, seconds, is forgotten.
 	constexpr double travelKnownTime = 0.5;
@@ -142,6 +142,7 @@ namespace
 	{
 		TArray<FGCarContactRam> rams;
 		TArray<FGCarContactKnock> knocks;
+		TArray<FGCarContactKnock> wallKnocks;
 
 		void Reset()
 		{
@@ -391,6 +392,12 @@ void FGCarContactCallback::ModifyWallContact(Chaos::FContactPairModifier& pair, 
 	if (pair.GetSeparation(deepest) <= towardsWall * GetDeltaTime_Internal())
 	{
 		TellKnock(car, towardsWall);
+		if (towardsWall>0.0f && car.bPlayerCar)
+		{
+			FGCarContactKnock& knock = GetProducerOutputData_Internal().wallKnocks.AddDefaulted_GetRef();
+			knock.car = car.particleId;
+			knock.speed = static_cast<float>(towardsWall);
+		}
 	}
 }
 
@@ -533,6 +540,10 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 	{
 		return now - ram.time > ramRepeatTime || !ram.rammer.IsValid() || !ram.target.IsValid();
 	});
+	recentWallRams.RemoveAllSwap([now](const FGWallRam& ram)
+		{
+			return now - ram.time > ramRepeatTime || !ram.car.IsValid();
+		});
 
 	while (Chaos::TSimCallbackOutputHandle<FGCarContactOutput> output = callback->PopOutputData_External())
 	{
@@ -541,7 +552,29 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 			if (FGCarBody* car = FindCar(report.car))
 			{
 				car->knock = FMath::Max(car->knock, report.speed);
+
 			}
+		}
+		for (const FGCarContactKnock& report : output->wallKnocks)
+		{
+			UPrimitiveComponent* car = FindBody(report.car);
+			if (!car)
+			{
+				continue;
+			}
+			FGWallRam* known = recentWallRams.FindByPredicate([car](const FGWallRam& ram)
+				{
+					return ram.car == car;
+				});
+			if (known)
+			{
+				known->time = now;
+				continue;
+			}
+			FGWallRam& ram = recentWallRams.AddDefaulted_GetRef();
+			ram.car = car;
+			ram.time = now;
+			OnWallRammed.Broadcast(car, report.speed);
 		}
 
 		for (const FGCarContactRam& report : output->rams)
@@ -567,8 +600,7 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 			ram.rammer = rammer;
 			ram.target = target;
 			ram.time = now;
-			UE_LOG(LogCarContact, Log, TEXT("ram: %s drove into %s at %.0f cm/s"),
-				*GetNameSafe(rammer->GetOwner()), *GetNameSafe(target->GetOwner()), report.speed);
+			UE_LOG(LogCarContact, Log, TEXT("ram: %s drove into %s at %.0f cm/s"),*GetNameSafe(rammer->GetOwner()), *GetNameSafe(target->GetOwner()), report.speed);
 			OnCarRammed.Broadcast(rammer, target, report.speed);
 		}
 	}

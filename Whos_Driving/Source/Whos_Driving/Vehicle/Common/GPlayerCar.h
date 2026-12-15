@@ -87,6 +87,9 @@ class WHOS_DRIVING_API AGPlayerCar : public AWheeledVehiclePawn
 public:
 	UFUNCTION(Server, Reliable)
 	void OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed);
+
+	UFUNCTION(Server, Reliable)
+	void OnWallRammed(UPrimitiveComponent* car, float speed);
 	UFUNCTION(BlueprintPure)
 	float GetCarSpeed() const;
 	AGPlayerCar(const FObjectInitializer& objectInitializer);
@@ -291,10 +294,17 @@ private:
 	FVector ammoTrayClosedLocation = FVector::ZeroVector;
 	float ammoTrayProgress = 0.0f;
 	FDelegateHandle ramHandle;
+	FDelegateHandle wallRamHandle;
 	float playerRamModifier = 0.5f;
 	float ramBaseDamageDoor = 5.0f;
 	float ramMinSpeed = 500.0f;
+	// damage ramming car
 	float ramBaseDamageEngine = 5.0f;
 	float ramBaseDamageElectrician = 5.0f;
 	float speedDamageMultiplyerMaximum = 2.0f;
+	//damage ramming wall
+	float wallRamBaseDamageDoor = 5.0f;
+	float wallRamBaseDamageEngine = 5.0f;
+	float wallRamBaseDamageElectrician = 5.0f;
+	float wallRamBaseDamageSteering = 5.0f;
 };

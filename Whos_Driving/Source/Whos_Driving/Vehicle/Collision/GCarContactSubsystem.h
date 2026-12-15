@@ -10,6 +10,7 @@ class UPrimitiveComponent;
 
 // One car driving into another. speed is how fast the two bodies met along the contact, cm/s.
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FGOnCarRammed, UPrimitiveComponent* /*rammer*/, UPrimitiveComponent* /*target*/, float /*speed*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FGOnWallRammed, UPrimitiveComponent* /*rammer*/, float /*speed*/);
 
 // Makes car bodies meet the way cars do in an arcade chase: a hit shoves and turns a car but does not tip it, lift it or bounce it,
 // two cars side by side slide along each other, and the player car counts as the heavier of the two.
@@ -32,7 +33,7 @@ public:
 
 	// Called on the game thread after the physics step in which the ram happened.
 	FGOnCarRammed OnCarRammed;
-
+	FGOnWallRammed OnWallRammed;
 	// The hardest knock the car has taken from another car or a wall since this was last asked: the change of speed it gave the car, cm/s.
 	// 0 when there was none. Whoever drives the car asks every frame and loosens its tyres by it. See FGCarImpactSlip.
 	float TakeKnock(const UPrimitiveComponent& body);
@@ -68,12 +69,17 @@ private:
 		TWeakObjectPtr<UPrimitiveComponent> target;
 		double time = 0.0;
 	};
-
+	struct FGWallRam
+	{
+		TWeakObjectPtr<UPrimitiveComponent> car;
+		double time = 0.0;
+	};
 	UPrimitiveComponent* FindBody(int32 particleId) const;
 	FGCarBody* FindCar(int32 particleId);
 
 	TArray<FGCarBody> bodies;
 	TArray<FGCarRam> recentRams;
+	TArray<FGWallRam> recentWallRams;
 
 	// Lives on the physics thread; owned by the physics solver of this world.
 	FGCarContactCallback* callback = nullptr;

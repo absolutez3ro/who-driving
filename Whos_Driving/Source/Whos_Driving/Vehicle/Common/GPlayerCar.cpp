@@ -473,6 +473,7 @@ void AGPlayerCar::BeginPlay()
 	{
 		contacts->RegisterCar(*GetMesh(), true);
 		ramHandle = contacts->OnCarRammed.AddUObject(this, &AGPlayerCar::OnCarRammed);
+		wallRamHandle = contacts->OnWallRammed.AddUObject(this, &AGPlayerCar::OnWallRammed);
 	}
 
 	TInlineComponentArray<USkeletalMeshComponent*> meshes(this);
@@ -1110,6 +1111,10 @@ float AGPlayerCar::GetCarSpeed() const
 
 void AGPlayerCar::OnCarRammed_Implementation(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed)
 {
+	if (!target || !rammer)
+	{
+		return;
+	}
 	if (!HasAuthority())
 	{
 		return;
@@ -1160,4 +1165,36 @@ void AGPlayerCar::OnCarRammed_Implementation(UPrimitiveComponent* rammer, UPrimi
 
 		}
 	}
+}
+
+void AGPlayerCar::OnWallRammed_Implementation(UPrimitiveComponent* car, float speed)
+{
+	if (!car)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Black, FString::Printf(TEXT("CAR IS NONE")));
+		return;
+	}
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (speed <= ramMinSpeed)
+	{
+		return;
+	}
+	if (car != GetMesh())
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Black, FString::Printf(TEXT("CAR NOT THIS ONE")));
+		return;
+	}
+	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Cyan, FString::Printf(TEXT("ramming wall")));
+
+	//speed multiplyer
+	float speedMultiplyer = FMath::Atan(speed) * speedDamageMultiplyerMaximum;
+	// 50 is approximate value i figured out by testing. if true car rammed somehwere from the front/back
+	DamageModule(FName(TEXT("Engine")), speedMultiplyer * wallRamBaseDamageEngine);
+	DamageModule(FName(TEXT("Steering_Wheel")), speedMultiplyer * wallRamBaseDamageSteering);
+	DamageModule(FName(TEXT("Electrician")), speedMultiplyer * ramBaseDamageElectrician);
+	DamageModule(FName(TEXT("partDoor0")), speedMultiplyer * wallRamBaseDamageDoor);
+	DamageModule(FName(TEXT("partDoor1")), speedMultiplyer * wallRamBaseDamageDoor);
 }

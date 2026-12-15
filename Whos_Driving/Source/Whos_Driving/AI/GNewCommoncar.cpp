@@ -61,6 +61,9 @@ void AGNewCommoncar::BeginPlay()
 	currentHp = maxHp;
 	normalEnemyDropMin = baseData->normalEnemyDropMin;
 	normalEnemyDropMax = baseData->normalEnemyDropMax;
+	ramMinSpeed = baseData->ramMinSpeed;
+	ramBaseDamage = baseData->ramBaseDamage;
+	speedDamageMultiplyerMaximum = baseData->speedDamageMultiplyerMaximum;
 	USkeletalMesh* targetMesh = baseData->Mesh;
 	if (targetMesh)
 	{
@@ -121,13 +124,28 @@ void AGNewCommoncar::EndPlay(const EEndPlayReason::Type endPlayReason)
 
 void AGNewCommoncar::OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed)
 {
-	if (target != GetMesh() || !rammer || !Cast<AGPlayerCar>(rammer->GetOwner()))
+	if (!target || !rammer)
+	{
+		return;
+	}	
+	if (!HasAuthority())
 	{
 		return;
 	}
-
-	playerRamSpeed = FMath::Max(playerRamSpeed, speed);
-	UE_LOG(LogChaseImpact, Verbose, TEXT("%s was rammed by the player car at %.0f cm/s"), *GetName(), speed);
+	if (speed <= ramMinSpeed)
+	{
+		return;
+	}
+	FVector enemyLoc;
+	FVector playerLoc;
+	if (rammer == GetMesh())
+	{
+		return;
+	}
+	playerLoc = rammer->GetComponentLocation();
+	enemyLoc = target->GetComponentLocation();
+	float speedMultiplyer = FMath::Atan(speed) * speedDamageMultiplyerMaximum;
+	UGameplayStatics::ApplyDamage(this, speedMultiplyer * ramBaseDamage, nullptr, nullptr, nullptr);
 }
 
 void AGNewCommoncar::RestoreCenterOfMass()
