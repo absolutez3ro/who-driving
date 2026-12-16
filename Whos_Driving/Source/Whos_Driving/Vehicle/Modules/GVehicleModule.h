@@ -33,6 +33,8 @@ class WHOS_DRIVING_API UGVehicleModule : public UObject
 	GENERATED_BODY()
 	
 public:
+	// Damage only. Loading a save or applying a replicated state must stay silent.
+	FSimpleMulticastDelegate OnDestroyedByDamage;
 	void ApplyDamage(const float damage);
 	void ApplyRepair();
 	void ApplyRepairInShop();

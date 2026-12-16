@@ -3,7 +3,12 @@
 
 #include "AI/GNewCommoncar.h"
 #include "AI/GAIControllerCommonCar.h"
+#include "ChaosVehicleWheel.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
+#include "CollisionQueryParams.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkinnedAssetCommon.h"
+#include "Engine/World.h"
 #include "GEnemyBaseDataAsset.h"
 #include "GPlayerCar.h"
 #include "Kismet/GameplayStatics.h"
@@ -13,6 +18,7 @@
 #include "GGIWhosDriving.h"
 #include "Physics/PhysicsInterfaceCore.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "Vehicle/Collision/GCarContactSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogChaseImpact, Log, All);
@@ -23,23 +29,16 @@ namespace
 		TEXT("wd.Car.EnemyCenterOfMassDrop"), -1.0f,
 		TEXT("How far, cm, the centre of mass of enemy cars spawned from now on is moved down. Negative: as their data asset says."));
 
-	// Moves the centre of mass of a car body down by drop centimetres (up when negative); its mass and inertia stay as the vehicle setup made them.
-	void LowerCenterOfMass(const USkeletalMeshComponent& mesh, float drop)
-	{
-		const FBodyInstance* body = mesh.GetBodyInstance();
-		if (!body || FMath::IsNearlyZero(drop) || !FPhysicsInterface::IsValid(body->GetPhysicsActor()))
-		{
-			return;
-		}
+	// Side hits on a low, wide hull have little roll inertia compared to the lateral grip of a chasing car.
+	constexpr float chaseRollInertiaScale = 1.35f;
+	constexpr float chasePitchInertiaScale = 1.10f;
 
-		const FVector down = body->GetUnrealWorldTransform().InverseTransformVectorNoScale(-mesh.GetUpVector());
-		FPhysicsCommand::ExecuteWrite(body->GetPhysicsActor(), [&](const FPhysicsActorHandle& actor)
-		{
-			FTransform center = FPhysicsInterface::GetComTransformLocal_AssumesLocked(actor);
-			center.AddToTranslation(down * drop);
-			FPhysicsInterface::SetComLocalPose_AssumesLocked(actor, center);
-		});
-	}
+	// One-time upright spawn placement: matches the suspension's static droop within a few centimetres of sag.
+	constexpr float spawnRestSag = 2.5f;
+	constexpr float spawnUprightMinZ = 0.95f;
+	constexpr float spawnMinLift = 1.0f;
+	constexpr float spawnGroundTraceUp = 10.0f;
+	constexpr float spawnGroundTraceDown = 60.0f;
 }
 
 
@@ -78,7 +77,10 @@ void AGNewCommoncar::BeginPlay()
 			meshComponent->RegisterComponent();
 			meshComponent->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::SnapToTargetIncludingScale);
 		}
-		meshComponent->SetSkeletalMesh(targetMesh);
+		if (meshComponent->GetSkeletalMeshAsset() != targetMesh)
+		{
+			meshComponent->SetSkeletalMesh(targetMesh);
+		}
 	}
 	else
 	{
@@ -86,9 +88,21 @@ void AGNewCommoncar::BeginPlay()
 	}
 
 	GetMesh()->SetUseCCD(true);
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	physicsCreatedHandle = GetMesh()->RegisterOnPhysicsCreatedDelegate(FOnSkelMeshPhysicsCreated::CreateUObject(this, &AGNewCommoncar::OnMeshPhysicsCreated));
+	boneTransformsFinalizedHandle = GetMesh()->RegisterOnBoneTransformsFinalizedDelegate(
+		FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &AGNewCommoncar::OnBoneTransformsFinalized));
+	RestoreWheelQueryHitboxes();
+
+	CacheOriginalMassProperties();
 	const float wantedDrop = centerOfMassDropVariable.GetValueOnGameThread();
 	centerOfMassDrop = FMath::Max(wantedDrop >= 0.0f ? wantedDrop : baseData->CenterOfMassDrop, 0.0f);
-	LowerCenterOfMass(*GetMesh(), centerOfMassDrop);
+	ApplyBodyMassProperties(centerOfMassDrop, false);
+	bPhysicsFixupPending = false;
+	if (HasAuthority())
+	{
+		TryAdjustInitialSpawnHeight();
+	}
 	UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this);
 	if (contacts)
 	{
@@ -100,7 +114,10 @@ void AGNewCommoncar::BeginPlay()
 		GetMesh()->SetNotifyRigidBodyCollision(true);
 		GetMesh()->OnComponentHit.AddDynamic(this, &AGNewCommoncar::OnChassisHit);
 		AGGameState* gameState = GetWorld()->GetGameState<AGGameState>();
-		OnDeath.AddDynamic(gameState, &AGGameState::HandleEnemyDeath);
+		if (gameState)
+		{
+			OnDeath.AddDynamic(gameState, &AGGameState::HandleEnemyDeath);
+		}
 		if (contacts)
 		{
 			rammedHandle = contacts->OnCarRammed.AddUObject(this, &AGNewCommoncar::OnCarRammed);
@@ -110,6 +127,18 @@ void AGNewCommoncar::BeginPlay()
 
 void AGNewCommoncar::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
+	if (GetMesh() && physicsCreatedHandle.IsValid())
+	{
+		GetMesh()->UnregisterOnPhysicsCreatedDelegate(physicsCreatedHandle);
+		physicsCreatedHandle.Reset();
+	}
+	if (GetMesh() && boneTransformsFinalizedHandle.IsValid())
+	{
+		GetMesh()->UnregisterOnBoneTransformsFinalizedDelegate(boneTransformsFinalizedHandle);
+		boneTransformsFinalizedHandle.Reset();
+	}
+	bPhysicsFixupPending = false;
+
 	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
 	{
 		contacts->OnCarRammed.Remove(rammedHandle);
@@ -117,6 +146,227 @@ void AGNewCommoncar::EndPlay(const EEndPlayReason::Type endPlayReason)
 	}
 
 	Super::EndPlay(endPlayReason);
+}
+
+void AGNewCommoncar::OnMeshPhysicsCreated()
+{
+	// Chaos's RecreatePhysicsState runs from this same broadcast after our handler and resets wheel channels and COM.
+	bPhysicsFixupPending = true;
+}
+
+void AGNewCommoncar::RestoreWheelQueryHitboxes()
+{
+	USkeletalMeshComponent* mesh = GetMesh();
+	const UChaosWheeledVehicleMovementComponent* wheels = Cast<UChaosWheeledVehicleMovementComponent>(GetVehicleMovementComponent());
+	const UPhysicsAsset* physicsAsset = mesh ? mesh->GetPhysicsAsset() : nullptr;
+	if (!mesh || !wheels || !physicsAsset)
+	{
+		return;
+	}
+
+	for (const FChaosWheelSetup& setup : wheels->WheelSetups)
+	{
+		const int32 bodyIndex = physicsAsset->FindBodyIndex(setup.BoneName);
+		if (bodyIndex == INDEX_NONE || !mesh->Bodies.IsValidIndex(bodyIndex) || !mesh->Bodies[bodyIndex])
+		{
+			continue;
+		}
+
+		FBodyInstance* wheelBody = mesh->Bodies[bodyIndex];
+		wheelBody->SetResponseToChannel(ECC_Visibility, ECR_Block);
+		wheelBody->SetInstanceSimulatePhysics(false);
+	}
+}
+
+void AGNewCommoncar::OnBoneTransformsFinalized()
+{
+	SyncWheelQueryBodies();
+}
+
+void AGNewCommoncar::SyncWheelQueryBodies()
+{
+	USkeletalMeshComponent* mesh = GetMesh();
+	const UChaosWheeledVehicleMovementComponent* wheels = Cast<UChaosWheeledVehicleMovementComponent>(GetVehicleMovementComponent());
+	const UPhysicsAsset* physicsAsset = mesh ? mesh->GetPhysicsAsset() : nullptr;
+	if (!mesh || !mesh->IsRegistered() || !wheels || !physicsAsset)
+	{
+		return;
+	}
+
+	for (const FChaosWheelSetup& setup : wheels->WheelSetups)
+	{
+		const int32 bodyIndex = physicsAsset->FindBodyIndex(setup.BoneName);
+		if (bodyIndex == INDEX_NONE || !mesh->Bodies.IsValidIndex(bodyIndex))
+		{
+			continue;
+		}
+
+		FBodyInstance* wheelBody = mesh->Bodies[bodyIndex];
+		// GetCollisionEnabled() without the flag returns the owner skeletal mesh collision override by default
+		// (BodyInstance.cpp:939), which would wrongly skip all four wheels here.
+		if (!wheelBody || !wheelBody->IsValidBodyInstance()
+			|| wheelBody->GetCollisionEnabled(false) != ECollisionEnabled::QueryOnly
+			|| wheelBody->IsInstanceSimulatingPhysics())
+		{
+			continue;
+		}
+
+		const FTransform boneWorld = mesh->GetSocketTransform(setup.BoneName, RTS_World);
+		if (!boneWorld.IsValid())
+		{
+			continue;
+		}
+		wheelBody->SetBodyTransform(boneWorld, ETeleportType::TeleportPhysics, false);
+	}
+}
+
+void AGNewCommoncar::TryAdjustInitialSpawnHeight()
+{
+	if (bInitialSpawnHeightChecked)
+	{
+		return;
+	}
+	bInitialSpawnHeightChecked = true;
+
+	UWorld* world = GetWorld();
+	USkeletalMeshComponent* mesh = GetMesh();
+	UChaosWheeledVehicleMovementComponent* wheels = Cast<UChaosWheeledVehicleMovementComponent>(GetVehicleMovementComponent());
+	USkinnedAsset* skinnedAsset = mesh ? mesh->GetSkinnedAsset() : nullptr;
+	if (!HasAuthority() || !world || !mesh || !wheels || !skinnedAsset)
+	{
+		return;
+	}
+
+	if (GetActorUpVector().Z < spawnUprightMinZ)
+	{
+		return;
+	}
+
+	const FReferenceSkeleton& ref = skinnedAsset->GetRefSkeleton();
+	const TArray<FTransform>& localPose = ref.GetRefBonePose();
+	TArray<FTransform> componentPose;
+	componentPose.SetNum(localPose.Num());
+	for (int32 index = 0; index < localPose.Num(); ++index)
+	{
+		const int32 parent = ref.GetParentIndex(index);
+		componentPose[index] = parent >= 0 ? localPose[index] * componentPose[parent] : localPose[index];
+	}
+
+	float targetGap = MAX_flt;
+	for (int32 index = 0; index < wheels->WheelSetups.Num(); ++index)
+	{
+		const FChaosWheelSetup& setup = wheels->WheelSetups[index];
+		const UChaosVehicleWheel* wheel = wheels->Wheels.IsValidIndex(index) && wheels->Wheels[index]
+			? wheels->Wheels[index].Get()
+			: (setup.WheelClass ? setup.WheelClass->GetDefaultObject<UChaosVehicleWheel>() : nullptr);
+		const int32 boneIndex = ref.FindBoneIndex(setup.BoneName);
+		if (!wheel || boneIndex == INDEX_NONE)
+		{
+			continue;
+		}
+
+		const float wheelGap = wheel->WheelRadius + wheel->SuspensionMaxDrop
+			- static_cast<float>(componentPose[boneIndex].GetLocation().Z) - spawnRestSag;
+		targetGap = FMath::Min(targetGap, wheelGap);
+	}
+
+	if (targetGap == MAX_flt || targetGap <= 0.0f)
+	{
+		return;
+	}
+
+	const FVector location = GetActorLocation();
+	const FCollisionQueryParams queryParams(SCENE_QUERY_STAT(EnemySpawnGround), false, this);
+	FHitResult groundHit;
+	if (!world->LineTraceSingleByObjectType(groundHit,
+		location + FVector(0.0, 0.0, spawnGroundTraceUp),
+		location - FVector(0.0, 0.0, spawnGroundTraceDown),
+		FCollisionObjectQueryParams(ECC_WorldStatic), queryParams)
+		|| groundHit.bStartPenetrating)
+	{
+		return;
+	}
+
+	const float currentGap = static_cast<float>(location.Z - groundHit.ImpactPoint.Z);
+	const float lift = targetGap - currentGap;
+	if (lift <= spawnMinLift)
+	{
+		return;
+	}
+
+	// Never lift into an overpass or ceiling: check the chassis volume above wheel height at the destination.
+	const FBox meshBounds = skinnedAsset->GetBounds().GetBox();
+	const double boxBottomZ = FMath::Max(10.0, static_cast<double>(meshBounds.Min.Z) + 8.0);
+	if (meshBounds.Max.Z > boxBottomZ)
+	{
+		const FVector boxCenterLocal(
+			meshBounds.GetCenter().X,
+			meshBounds.GetCenter().Y,
+			(boxBottomZ + meshBounds.Max.Z) * 0.5);
+		const FVector boxHalfExtents(
+			FMath::Max(10.0, static_cast<double>(meshBounds.GetExtent().X) * 0.85),
+			FMath::Max(10.0, static_cast<double>(meshBounds.GetExtent().Y) * 0.85),
+			(meshBounds.Max.Z - boxBottomZ) * 0.5);
+		const FVector targetLocation = location + FVector(0.0, 0.0, lift);
+		if (world->OverlapBlockingTestByChannel(targetLocation + GetActorRotation().RotateVector(boxCenterLocal),
+			GetActorQuat(), ECC_WorldStatic, FCollisionShape::MakeBox(boxHalfExtents), queryParams))
+		{
+			return;
+		}
+	}
+
+	SetActorLocation(location + FVector(0.0, 0.0, lift), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void AGNewCommoncar::CacheOriginalMassProperties()
+{
+	const FBodyInstance* body = GetMesh() ? GetMesh()->GetBodyInstance() : nullptr;
+	if (!body || bHasOriginalMassProperties || !FPhysicsInterface::IsValid(body->GetPhysicsActor()))
+	{
+		return;
+	}
+
+	FPhysicsCommand::ExecuteWrite(body->GetPhysicsActor(), [&](const FPhysicsActorHandle& actor)
+	{
+		originalComLocal = FPhysicsInterface::GetComTransformLocal_AssumesLocked(actor);
+		originalInertiaTensor = FPhysicsInterface::GetLocalInertiaTensor_AssumesLocked(actor);
+	});
+	bHasOriginalMassProperties = true;
+}
+
+bool AGNewCommoncar::ApplyBodyMassProperties(float drop, bool bRestore)
+{
+	USkeletalMeshComponent* mesh = GetMesh();
+	FBodyInstance* body = mesh ? mesh->GetBodyInstance() : nullptr;
+	if (!body || !FPhysicsInterface::IsValid(body->GetPhysicsActor()))
+	{
+		return false;
+	}
+
+	if (!bHasOriginalMassProperties)
+	{
+		CacheOriginalMassProperties();
+	}
+	if (!bHasOriginalMassProperties)
+	{
+		return false;
+	}
+
+	const FVector down = mesh->GetComponentTransform().InverseTransformVectorNoScale(-mesh->GetUpVector());
+	const float inertiaRollScale = bRestore ? 1.0f : chaseRollInertiaScale;
+	const float inertiaPitchScale = bRestore ? 1.0f : chasePitchInertiaScale;
+	FPhysicsCommand::ExecuteWrite(body->GetPhysicsActor(), [&](const FPhysicsActorHandle& actor)
+	{
+		FTransform center = originalComLocal;
+		if (!bRestore)
+		{
+			center.AddToTranslation(down * drop);
+		}
+		FPhysicsInterface::SetComTransformLocal_AssumesLocked(actor, center);
+		FPhysicsInterface::SetLocalInertiaTensor_AssumesLocked(actor,
+			originalInertiaTensor * FVector(inertiaRollScale, inertiaPitchScale, 1.0f));
+	});
+	return true;
 }
 
 void AGNewCommoncar::OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed)
@@ -132,8 +382,10 @@ void AGNewCommoncar::OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponen
 
 void AGNewCommoncar::RestoreCenterOfMass()
 {
-	LowerCenterOfMass(*GetMesh(), -centerOfMassDrop);
-	centerOfMassDrop = 0.0f;
+	if (ApplyBodyMassProperties(0.0f, true))
+	{
+		centerOfMassDrop = 0.0f;
+	}
 }
 
 float AGNewCommoncar::TakePlayerRam()
@@ -211,6 +463,17 @@ void AGNewCommoncar::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
 
+	if (bPhysicsFixupPending)
+	{
+		bPhysicsFixupPending = false;
+		RestoreWheelQueryHitboxes();
+		if (bHasOriginalMassProperties && centerOfMassDrop > 0.0f)
+		{
+			bHasOriginalMassProperties = false;
+			CacheOriginalMassProperties();
+			ApplyBodyMassProperties(centerOfMassDrop, false);
+		}
+	}
 }
 
 void AGNewCommoncar::PlayShotSound_Implementation(USoundBase* HitSound)

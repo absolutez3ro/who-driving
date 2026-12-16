@@ -59,6 +59,8 @@ private:
 
 		// The hardest knock since TakeKnock, cm/s.
 		float knock = 0.0f;
+		float impactSpeed = 0.f;
+		double nextShakeTime = 0.0;
 	};
 
 	// One car driving into another is told once, however many physics steps the hit takes.

@@ -17,6 +17,41 @@ enum class EGArcadeSuspensionTrace : uint8
 	Sphere
 };
 
+// Player handling on the road. Speeds in km/h, accelerations in m/s², angles in degrees.
+USTRUCT(BlueprintType)
+struct FGArcadeHandlingSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "1"))
+	float TopSpeedKmh = 200.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "1"))
+	float ReverseSpeedKmh = 40.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0"))
+	float Acceleration = 10.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0"))
+	float Braking = 16.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0"))
+	float Coasting = 1.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0"))
+	float TurnRateDegreesPerSecond = 85.0f;
+
+	// Limits the curvature of fast turns without reducing the analog steering range.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0"))
+	float CornerAcceleration = 27.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", ClampMax = "45"))
+	float DriftAngle = 26.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "1"))
+	float DriftTurnMultiplier = 1.32f;
+};
+
 USTRUCT(BlueprintType)
 struct FGArcadeChassisSettings
 {

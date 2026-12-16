@@ -1,6 +1,7 @@
 #include "AI/Bus/GBusAnimInstance.h"
 
 #include "AI/Bus/GBusCar.h"
+#include "AI/GCommonCarAnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
@@ -42,17 +43,6 @@ namespace
 	{
 		FGBusClip* clip = nullptr;
 		float time = 0.0f;
-	};
-
-	struct FGBusWheelPose
-	{
-		int32 bone = INDEX_NONE;
-
-		// Around the axle and around the steering axis, in the space of the chassis.
-		FQuat rotation = FQuat::Identity;
-
-		// Suspension travel, in the space of the chassis.
-		FVector offset = FVector::ZeroVector;
 	};
 
 	enum class EGBusGunClip : uint8
@@ -111,7 +101,7 @@ namespace
 			}
 
 			AdvanceGun(*bus, deltaSeconds);
-			ReadWheels(*bus, *mesh);
+			GEnemyWheelAnim::ReadWheels(Cast<UChaosWheeledVehicleMovementComponent>(bus->GetVehicleMovementComponent()), *mesh, wheels);
 		}
 
 		bool Evaluate(FPoseContext& output) override
@@ -122,7 +112,7 @@ namespace
 				ApplyClip(output, *sample.clip, sample.time);
 			}
 
-			ApplyWheels(output);
+			GEnemyWheelAnim::ApplyWheels(output, wheels);
 			return true;
 		}
 
@@ -212,32 +202,6 @@ namespace
 			}
 		}
 
-		void ReadWheels(const AGBusCar& bus, const USkeletalMeshComponent& mesh)
-		{
-			UChaosWheeledVehicleMovementComponent* movement = Cast<UChaosWheeledVehicleMovementComponent>(bus.GetVehicleMovementComponent());
-			if (!movement || !movement->PhysicsVehicleOutput().IsValid())
-			{
-				return;
-			}
-
-			const int32 simulatedWheels = movement->PhysicsVehicleOutput()->Wheels.Num();
-			const int32 count = FMath::Min3(movement->Wheels.Num(), movement->WheelSetups.Num(), simulatedWheels);
-			for (int32 index = 0; index < count; ++index)
-			{
-				const UChaosVehicleWheel* wheel = movement->Wheels[index];
-				const int32 bone = mesh.GetBoneIndex(movement->WheelSetups[index].BoneName);
-				if (!wheel || bone == INDEX_NONE)
-				{
-					continue;
-				}
-
-				FGBusWheelPose& pose = wheels.AddDefaulted_GetRef();
-				pose.bone = bone;
-				pose.rotation = FQuat(FRotator(wheel->GetRotationAngle(), wheel->GetSteerAngle(), 0.0f));
-				pose.offset = -wheel->GetSuspensionAxis() * wheel->GetSuspensionOffset();
-			}
-		}
-
 		// Finds the bones the clip takes away from the reference pose, so that clips for different parts can be laid over each other.
 		static void MeasureClip(FGBusClip& clip, const FPoseContext& restPose)
 		{
@@ -305,32 +269,6 @@ namespace
 			}
 		}
 
-		// Spins, steers and lifts the wheel bones the way the vehicle simulation has them.
-		void ApplyWheels(FPoseContext& output) const
-		{
-			const FBoneContainer& bones = output.Pose.GetBoneContainer();
-			for (const FGBusWheelPose& wheel : wheels)
-			{
-				const FCompactPoseBoneIndex index = bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(wheel.bone));
-				if (!index.IsValid())
-				{
-					continue;
-				}
-
-				// The wheel is turned in the space of the chassis, whatever its bone and the bones above it are turned like.
-				FTransform parentToChassis = FTransform::Identity;
-				for (FCompactPoseBoneIndex parent = bones.GetParentBoneIndex(index); parent.IsValid(); parent = bones.GetParentBoneIndex(parent))
-				{
-					parentToChassis = parentToChassis * output.Pose[parent];
-				}
-
-				FTransform wheelToChassis = output.Pose[index] * parentToChassis;
-				wheelToChassis.SetRotation((wheel.rotation * wheelToChassis.GetRotation()).GetNormalized());
-				wheelToChassis.AddToTranslation(wheel.offset);
-				output.Pose[index] = wheelToChassis.GetRelativeTransform(parentToChassis);
-			}
-		}
-
 		FGBusClip doorOpen[busSides];
 		FGBusClip doorClose[busSides];
 		FGBusClip turretDeploy[busSides];
@@ -351,7 +289,7 @@ namespace
 
 		// What this frame's pose is made of; written on the game thread before the pose is evaluated.
 		TArray<FGBusClipSample, TInlineAllocator<4>> samples;
-		TArray<FGBusWheelPose, TInlineAllocator<6>> wheels;
+		TArray<GEnemyWheelAnim::FWheelPose> wheels;
 	};
 }
 

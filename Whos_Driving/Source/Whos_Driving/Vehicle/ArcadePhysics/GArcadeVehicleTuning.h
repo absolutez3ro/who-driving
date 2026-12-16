@@ -12,6 +12,9 @@ class WHOS_DRIVING_API UGArcadeVehicleTuning : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Handling")
+	FGArcadeHandlingSettings Handling;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chassis")
 	FGArcadeChassisSettings Chassis;
 

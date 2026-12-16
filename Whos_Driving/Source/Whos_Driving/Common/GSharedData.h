@@ -25,9 +25,9 @@ struct FCarUpgradeData
     GENERATED_BODY()
 
     UPROPERTY(BlueprintReadOnly)
-    int32 maxSpeedLevel;
+    int32 maxSpeedLevel = 0;
     UPROPERTY(BlueprintReadOnly)
-    int32 AccelerationLevel;
+    int32 AccelerationLevel = 0;
 };
 
 USTRUCT(BlueprintType)

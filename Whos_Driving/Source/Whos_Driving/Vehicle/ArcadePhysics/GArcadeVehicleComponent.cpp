@@ -22,6 +22,10 @@ DEFINE_LOG_CATEGORY_STATIC(LogArcadeVehicle, Log, All);
 
 namespace
 {
+	TAutoConsoleVariable<int32> simpleHandlingVariable(
+		TEXT("vp.SimpleHandling"), 1,
+		TEXT("Player car on the authority: 1 = arcade handling, 0 = original tire simulation."));
+
 	TAutoConsoleVariable<int32> arcadeVehicleDebugVariable(
 		TEXT("vp.Debug"),
 		0,
@@ -134,14 +138,34 @@ void UGArcadeVehicleComponent::TickComponent(float deltaTime, ELevelTick tickTyp
 
 	RefreshWheelParameters(frame);
 	UpdateSuspension(frame);
-	UpdateDrift(frame);
+	const bool bUseSimple = playerCarMovement && simpleHandlingVariable.GetValueOnGameThread() != 0;
+	if (bSimpleHandling != bUseSimple)
+	{
+		bSimpleHandling = bUseSimple;
+		handling = {};
+		driftController.Reset();
+	}
+	if (!bSimpleHandling)
+	{
+		UpdateDrift(frame);
+	}
 	UpdateSteering(frame);
 	UpdateDrivetrain(frame);
-	UpdateTires(frame);
+	if (bSimpleHandling)
+	{
+		UpdatePlayerHandling(frame);
+	}
+	else
+	{
+		UpdateTires(frame);
+	}
 	ApplyAerodynamics(frame);
 	ApplyExtraGravity(frame);
 	ApplyStabilization(frame);
-	ApplyAssistForces(frame);
+	if (!bSimpleHandling)
+	{
+		ApplyAssistForces(frame);
+	}
 	UpdateWheelVisuals(stepTime);
 	DrawDebug(frame);
 }
@@ -182,6 +206,7 @@ void UGArcadeVehicleComponent::ResetVehicle()
 
 	drivetrain.Reset();
 	driftController.Reset();
+	handling = {};
 	currentSteerAngle = 0.0f;
 	airborneTime = 0.0f;
 	for (FGArcadeWheelState& state : wheelStates)
@@ -431,11 +456,31 @@ void UGArcadeVehicleComponent::UpdateSuspension(FGArcadeChassisFrame& frame)
 	for (int32 wheelIndex = 0; wheelIndex < wheelStates.Num(); ++wheelIndex)
 	{
 		TraceWheel(wheelIndex, frame, queryParams);
-		ComputeSuspensionForce(wheelIndex, frame);
 		if (wheelStates[wheelIndex].bHasContact)
 		{
 			++frame.groundedWheelCount;
 		}
+	}
+
+	// The roll contribution of all dampers shares one chassis inertia. With
+	// explicit damping a long frame can reverse the roll rate every step.
+	// Use the mean roll rate over the step, leaving heave and pitch alone.
+	const double rollInertia = chassis->GetInertiaTensor().X; // kg cm^2
+	double rollDamping = 0.0;
+	for (int32 i = 0; i < wheelStates.Num(); ++i)
+	{
+		if (wheelStates[i].bHasContact)
+		{
+			const double arm = FVector::DotProduct(wheelStates[i].contactPoint - frame.centerOfMass, frame.right);
+			rollDamping += wheelRuntimes[i].damperCoefficient * FMath::Square(arm);
+		}
+	}
+	const double step = rollInertia > UE_SMALL_NUMBER ? frame.deltaTime * rollDamping / rollInertia : 0.0;
+	const double meanRateScale = step > UE_SMALL_NUMBER ? (1.0 - FMath::Exp(-step)) / step : 1.0;
+	const double rollCorrection = (1.0 - meanRateScale) * FVector::DotProduct(frame.angularVelocity, frame.forward);
+	for (int32 i = 0; i < wheelStates.Num(); ++i)
+	{
+		ComputeSuspensionForce(i, frame, rollCorrection);
 	}
 
 	ApplyAntiRollBars();
@@ -529,7 +574,7 @@ void UGArcadeVehicleComponent::TraceWheel(int32 wheelIndex, const FGArcadeChassi
 	runtime.contactVelocity = (chassisVelocity - groundVelocity) * GArcadeVehicleUnits::metersPerCentimeter;
 }
 
-void UGArcadeVehicleComponent::ComputeSuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame)
+void UGArcadeVehicleComponent::ComputeSuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame, double rollCorrection)
 {
 	FGArcadeWheelState& state = wheelStates[wheelIndex];
 	const FGArcadeWheelRuntime& runtime = wheelRuntimes[wheelIndex];
@@ -542,7 +587,9 @@ void UGArcadeVehicleComponent::ComputeSuspensionForce(int32 wheelIndex, const FG
 	const FGArcadeSuspensionSettings& suspension = GetTuningData().Suspension;
 	const float springCompression = FMath::Clamp(state.compression, 0.0f, suspension.Travel);
 	const float bumpStopCompression = FMath::Max(state.compression - suspension.Travel, 0.0f);
-	const float compressionSpeed = -FVector::DotProduct(runtime.contactVelocity, frame.up);
+	const double armMeters = FVector::DotProduct(state.contactPoint - frame.centerOfMass, frame.right)
+		* GArcadeVehicleUnits::metersPerCentimeter;
+	const float compressionSpeed = static_cast<float>(-FVector::DotProduct(runtime.contactVelocity, frame.up) + armMeters * rollCorrection);
 
 	const float springForce = runtime.springStiffness * springCompression;
 	const float bumpStopForce = runtime.springStiffness * suspension.BumpStopStiffnessMultiplier * bumpStopCompression;
@@ -629,7 +676,8 @@ void UGArcadeVehicleComponent::UpdateSteering(const FGArcadeChassisFrame& frame)
 	const FGArcadeSteeringSettings& steering = GetTuningData().Steering;
 	const float tunedAngle = ComputeMaxSteerAngle(FMath::Abs(frame.forwardSpeed));
 	const float maxAngle = playerCarMovement ? FMath::Min(tunedAngle, playerCarMovement->GetArcadeSteeringLimit()) : tunedAngle;
-	const float targetAngle = FMath::Clamp(vehicleInput.steering * maxAngle + ComputeCounterSteerAngle(frame), -maxAngle, maxAngle);
+	const float counterSteer = bSimpleHandling ? 0.0f : ComputeCounterSteerAngle(frame);
+	const float targetAngle = FMath::Clamp(vehicleInput.steering * maxAngle + counterSteer, -maxAngle, maxAngle);
 
 	const bool bIsCrossingCentre = targetAngle * currentSteerAngle < 0.0f;
 	const bool bIsReturning = bIsCrossingCentre || FMath::Abs(targetAngle) < FMath::Abs(currentSteerAngle);
@@ -738,6 +786,81 @@ float UGArcadeVehicleComponent::ComputeTractionScale() const
 		return 1.0f;
 	}
 	return FMath::Clamp(assists.TractionLimitSlip / averageSlip, assists.TractionLimitMinimumScale, 1.0f);
+}
+
+void UGArcadeVehicleComponent::UpdatePlayerHandling(const FGArcadeChassisFrame& frame)
+{
+	const UGArcadeVehicleTuning& data = GetTuningData();
+	const float lateralSpeed = FVector::DotProduct(frame.velocity, frame.right);
+	bodySlipAngle = frame.velocity.Size() > slipAngleMinimumSpeed
+		? FMath::RadiansToDegrees(FMath::Atan2(lateralSpeed, FMath::Abs(frame.forwardSpeed))) : 0.0f;
+
+	FGArcadeHandlingInput input;
+	input.velocity = FVector2D(frame.forwardSpeed, lateralSpeed);
+	input.yawRate = FVector::DotProduct(frame.angularVelocity, frame.up);
+	const float fullLock = ComputeMaxSteerAngle(FMath::Abs(frame.forwardSpeed));
+	input.steering = fullLock > UE_KINDA_SMALL_NUMBER ? FMath::Clamp(currentSteerAngle / fullLock, -1.0f, 1.0f) : 0.0f;
+	input.drive = drivetrain.GetDriveDemand();
+	input.brake = drivetrain.GetBrakeDemand();
+	input.bReverse = drivetrain.GetCurrentGear() < 0;
+	input.bHandbrake = vehicleInput.bHandbrake;
+	input.torqueScale = playerCarMovement->CanArcadeEngineDrive(speedKmh)
+		? engineTorqueMultiplier * playerCarMovement->GetArcadeTorqueMultiplier() : 0.0f;
+	input.speedScale = playerCarMovement->GetArcadeRedlineMultiplier();
+	input.impactGrip = impactSlip.GetGripShare();
+	input.grip = input.driveShare = input.brakeShare = 0.0f;
+	for (int32 i = 0; i < wheelStates.Num(); ++i)
+	{
+		const FGArcadeWheelState& wheel = wheelStates[i];
+		if (wheel.bHasContact)
+		{
+			const float grip = FMath::Clamp(wheel.surfaceFriction * GetWheelGripMultiplier(i), 0.0f, 1.5f);
+			input.grip += grip / wheelStates.Num();
+			if (!playerCarMovement->IsArcadeWheelDisabled(i))
+			{
+				input.driveShare += grip * wheelRuntimes[i].driveTorqueShare;
+				input.brakeShare += grip * wheelRuntimes[i].brakeTorqueShare;
+			}
+		}
+	}
+
+	const bool bHold = ShouldHoldStandstill(frame) || (input.bHandbrake && frame.velocity.Size() < data.Tires.StandstillSpeed
+		&& frame.groundedWheelCount * 2 > wheelStates.Num());
+	const FGArcadeHandlingOutput output = handling.Update(input, data.Handling, data.Drift, frame.deltaTime);
+	FVector force = FVector::ZeroVector;
+	if (bHold)
+	{
+		force = ApplyStandstillHold(frame);
+	}
+	else if (frame.groundedWheelCount > 0)
+	{
+		force = (frame.forward * output.acceleration.X + frame.right * output.acceleration.Y) * chassis->GetMass();
+		chassis->AddForce(force * GArcadeVehicleUnits::centimetersPerMeter);
+		chassis->AddTorqueInRadians(frame.up * output.yawAcceleration, NAME_None, true);
+	}
+
+	// The ground controller applies a single force at the centre of mass. Keep rolling speed,
+	// steering and slip available to the gearbox, audio, visual wheels and debug overlay.
+	for (int32 i = 0; i < wheelStates.Num(); ++i)
+	{
+		FGArcadeWheelState& wheel = wheelStates[i];
+		if (!wheel.bHasContact)
+		{
+			UpdateAirborneWheel(i, frame, 1.0f);
+		}
+		else
+		{
+			HoldWheel(i, frame, force / frame.groundedWheelCount);
+			if (!bHold)
+			{
+				wheel.angularVelocity = FVector::DotProduct(wheelRuntimes[i].contactVelocity, frame.forward) / FMath::Max(GetWheelRadius(i), UE_KINDA_SMALL_NUMBER);
+				wheel.slipAngle = bodySlipAngle;
+				wheel.slipSpeed = FMath::Abs(lateralSpeed);
+				wheel.bIsSliding = handling.IsDrifting() || FMath::Abs(bodySlipAngle) > data.Tires.LateralCurve.PeakSlip;
+			}
+		}
+		wheel.spinAngle = FMath::Fmod(wheel.spinAngle + wheel.angularVelocity * frame.deltaTime, GArcadeVehicleUnits::fullTurnRadians);
+	}
 }
 
 void UGArcadeVehicleComponent::UpdateTires(const FGArcadeChassisFrame& frame)
@@ -1005,7 +1128,24 @@ void UGArcadeVehicleComponent::ApplyAerodynamics(const FGArcadeChassisFrame& fra
 void UGArcadeVehicleComponent::ApplyStabilization(const FGArcadeChassisFrame& frame)
 {
 	const bool bIsAirborne = frame.groundedWheelCount == 0;
-	const FVector angularAcceleration = bIsAirborne ? ComputeAirControl(frame) : ComputeGroundYawAssists(frame);
+	FVector angularAcceleration = FVector::ZeroVector;
+	if (bIsAirborne)
+	{
+		angularAcceleration = ComputeAirControl(frame);
+	}
+	else
+	{
+		if (!bSimpleHandling)
+		{
+			angularAcceleration = ComputeGroundYawAssists(frame);
+		}
+		const FGArcadeAssistSettings& assists = GetTuningData().Assists;
+		if (assists.bEnableRollStabilization)
+		{
+			const float rollRate = FVector::DotProduct(frame.angularVelocity, frame.forward);
+			angularAcceleration -= frame.forward * (rollRate * assists.RollDampingStrength);
+		}
+	}
 	if (!angularAcceleration.IsNearlyZero())
 	{
 		chassis->AddTorqueInRadians(angularAcceleration, NAME_None, true);
@@ -1105,13 +1245,7 @@ FVector UGArcadeVehicleComponent::ComputeGroundYawAssists(const FGArcadeChassisF
 		yawAcceleration -= yawRate * assists.YawDampingStrength * impactYawHold;
 	}
 
-	FVector angularAcceleration = frame.up * yawAcceleration;
-	if (assists.bEnableRollStabilization)
-	{
-		const float rollRate = FVector::DotProduct(frame.angularVelocity, frame.forward);
-		angularAcceleration -= frame.forward * (rollRate * assists.RollDampingStrength);
-	}
-	return angularAcceleration;
+	return frame.up * yawAcceleration;
 }
 
 void UGArcadeVehicleComponent::ApplyAssistForces(const FGArcadeChassisFrame& frame)

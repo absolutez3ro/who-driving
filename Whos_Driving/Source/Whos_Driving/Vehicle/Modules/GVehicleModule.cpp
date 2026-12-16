@@ -16,6 +16,7 @@ void UGVehicleModule::ApplyDamage(const float damage)
 	if (currentHP <= 0.0f)
 	{
 		SetState(EGModuleState::Destroyed);
+		OnDestroyedByDamage.Broadcast();
 	}
 	else if (currentHP < maxHP * repairThreshold)
 	{

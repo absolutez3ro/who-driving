@@ -69,6 +69,9 @@ public:
 	void LogRepairAccessProblems() const;
 
 	
+	void ShakeOccupants(float scale);
+	void ShakeOnModuleLost();
+
 	bool RequestSeat(AGPlayerController* controller, int32 seatIndex, const FVector& viewOrigin, const FVector& viewDirection);
 	bool RequestExit(AGPlayerController* controller);
 	bool CancelTransition(AGPlayerController* controller);
