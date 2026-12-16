@@ -160,7 +160,7 @@ void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 	}
 	else
 	{
-		if (waves.Num() != 0)
+		if (waves.Num() != 0 && presenceTable.Num()!=0 )
 		{
 			wavePoints = waves.Last();
 			wavePresence = presenceTable.Last();
@@ -182,6 +182,10 @@ void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 			spawnableEnemies.Add(busPrice);
 		}
 		// randoming a price
+		if (spawnableEnemies.Num()==0)
+		{
+			return;
+		}
 		int32 enemyPrice = spawnableEnemies[FMath::RandRange(0, spawnableEnemies.Num()-1)];
 		if (enemyPrice==commonCarPrice)
 		{
