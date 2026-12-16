@@ -31,7 +31,6 @@ public:
 	TSubclassOf<AGNewCommoncar> busCarClass;
 
 	// Development, server only: puts that many BUS-IK on the road behind the player car at once. They belong to no wave.
-	void SpawnBuses(int32 count);
 	void BeginPlay() override;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UGSpawnerDataAsset> spawnerDataCoop;
@@ -59,11 +58,13 @@ private:
 	// waveIndex INDEX_NONE: the car belongs to no wave.
 	void SpawnEnemy(TSubclassOf<AGNewCommoncar> carClass, int32 ind, int32 total, int32 waveIndex);
 	TArray<int32> waves;
-	TArray<int32> busWaves;
 	float spawnDistance = 500.0f;
 	float roadWidth;
 	FTransform FindTransformToSpawn(int32 ind, int32 total);
 	AGPlayerCar* playerCarRef;
 	//OnWave
 	void GetPlayerCarRef();
+	int32 commonCarPrice = 1;
+	int32 busPrice = 2;
+	TArray<FSpawnPresenceRow> presenceTable;
 };

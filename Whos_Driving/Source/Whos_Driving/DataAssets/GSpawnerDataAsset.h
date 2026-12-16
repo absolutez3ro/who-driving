@@ -9,6 +9,20 @@
 /**
  * 
  */
+
+ // Row struct (the Data Table asset is created from it)
+USTRUCT(BlueprintType)
+struct FSpawnPresenceRow
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	bool commonCarPresence = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	bool busPresence = false;
+};
+
+
 UCLASS()
 class WHOS_DRIVING_API UGSpawnerDataAsset : public UDataAsset
 {
@@ -16,11 +30,12 @@ class WHOS_DRIVING_API UGSpawnerDataAsset : public UDataAsset
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TArray<int32> waves;
-
-	// How many BUS-IK join each wave, on top of the cars in "waves". Empty, or a wave past its end: none.
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	TArray<int32> busWaves;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float spawnDistance=500.0f;
-	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 commonCarPrice = 1;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 busPrice = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TArray<FSpawnPresenceRow> presenceTable;
 };
