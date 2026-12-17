@@ -3,6 +3,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "GPaintedScrapSubsystem.generated.h"
 
+class APostProcessVolume;
 class SRetainerWidget;
 class SViewport;
 class SWidget;
@@ -23,8 +24,18 @@ public:
 	void SetApplyToUI(bool enabled);
 
 private:
-	void UpdateUI(float deltaTime);
+	void UpdateViewport(float deltaTime);
 	void RestoreUI();
+	void UpdateWorldStyle();
+
+	TWeakObjectPtr<APostProcessVolume> styleVolume;
+	int32 lastStyle = INDEX_NONE;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> sunline;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> paintedScrap;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> uiMaterial;

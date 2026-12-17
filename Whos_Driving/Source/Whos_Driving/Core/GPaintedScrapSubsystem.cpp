@@ -10,6 +10,9 @@
 
 namespace
 {
+	TAutoConsoleVariable<int32> worldStyleMode(TEXT("wd.Style.Mode"), 2,
+		TEXT("World material: 0 off, 1 Painted Scrap, 2 Sunline (default)."));
+
 	TAutoConsoleVariable<bool> applyPaintToUI(TEXT("wd.Style.UI"), false,
 		TEXT("Apply Painted Scrap colour grading to the local screen UI."));
 }
@@ -44,18 +47,15 @@ void UGPaintedScrapSubsystem::OnWorldBeginPlay(UWorld& world)
 		settings.SceneFringeIntensity = 0.f;
 		settings.bOverride_MotionBlurAmount = true;
 		settings.MotionBlurAmount = 0.05f;
-		if (auto* material = LoadObject<UMaterialInterface>(nullptr,
-			TEXT("/Game/Materials/PaintedScrap/M_PaintedScrap_PP.M_PaintedScrap_PP")))
-		{
-			volume->AddOrUpdateBlendable(material);
-		}
+		styleVolume = volume;
+		UpdateWorldStyle();
 	}
 
 	if (auto* client = world.GetGameViewport())
 	{
 		uiMaterial = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/Materials/PaintedScrap/M_PaintedScrap_UI.M_PaintedScrap_UI"));
-		client->OnTick().AddUObject(this, &UGPaintedScrapSubsystem::UpdateUI);
+		client->OnTick().AddUObject(this, &UGPaintedScrapSubsystem::UpdateViewport);
 	}
 }
 
@@ -66,6 +66,8 @@ void UGPaintedScrapSubsystem::OnWorldEndPlay(UWorld& world)
 		client->OnTick().RemoveAll(this);
 	}
 	RestoreUI();
+	styleVolume.Reset();
+	lastStyle = INDEX_NONE;
 	Super::OnWorldEndPlay(world);
 }
 
@@ -74,8 +76,51 @@ void UGPaintedScrapSubsystem::SetApplyToUI(bool enabled)
 	applyPaintToUI->Set(enabled, ECVF_SetByConsole);
 }
 
-void UGPaintedScrapSubsystem::UpdateUI(float deltaTime)
+void UGPaintedScrapSubsystem::UpdateWorldStyle()
 {
+	const int32 mode = FMath::Clamp(worldStyleMode.GetValueOnGameThread(), 0, 2);
+	if (mode == lastStyle || !styleVolume.IsValid())
+	{
+		return;
+	}
+
+	lastStyle = mode;
+	// This volume belongs exclusively to this subsystem. Preserve its camera
+	// settings in every mode, including the unfiltered comparison.
+	APostProcessVolume* volume = styleVolume.Get();
+	volume->Settings.WeightedBlendables.Array.Reset();
+	if (mode == 0)
+	{
+		return;
+	}
+
+	if (mode == 2 && !sunline)
+	{
+		sunline = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Materials/PaintedScrap/M_Sunline_PP.M_Sunline_PP"));
+	}
+	if (mode == 2 && sunline)
+	{
+		volume->AddOrUpdateBlendable(sunline.Get());
+		return;
+	}
+
+	// Keep the original material available as a fallback and for comparison.
+	if (!paintedScrap)
+	{
+		paintedScrap = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Materials/PaintedScrap/M_PaintedScrap_PP.M_PaintedScrap_PP"));
+	}
+	if (paintedScrap)
+	{
+		volume->AddOrUpdateBlendable(paintedScrap.Get());
+	}
+}
+
+void UGPaintedScrapSubsystem::UpdateViewport(float deltaTime)
+{
+	UpdateWorldStyle();
+
 	if (!applyPaintToUI.GetValueOnGameThread())
 	{
 		if (retainer.IsValid())
