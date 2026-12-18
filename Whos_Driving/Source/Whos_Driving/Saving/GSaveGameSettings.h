@@ -30,5 +30,7 @@ public:
 	float musicVolume = 1.0f;
 	UPROPERTY(BlueprintReadOnly)
 	float sfxVolume = 1.0f;
+	UPROPERTY(BlueprintReadOnly)
+	int32 generalScalabilityLevel = 2;
 };
 

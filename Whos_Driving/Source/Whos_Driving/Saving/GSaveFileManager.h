@@ -29,6 +29,9 @@ public:
 	void Initialize(FSubsystemCollectionBase& Collection) override;
 	UFUNCTION(BlueprintCallable, Category = "save")
 	void SetFullScreen(TEnumAsByte<EWindowMode::Type> newMode);
+
+	UFUNCTION(BlueprintCallable, Category = "save")
+	void SetGraphicQuality(int32 newScalability);
 	UFUNCTION(BlueprintPure, Category = "save")
 	TArray<FIntPoint> GetResolutions();
 	UFUNCTION(BlueprintCallable, Category = "save")
