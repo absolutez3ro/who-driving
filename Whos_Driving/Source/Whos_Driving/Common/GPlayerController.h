@@ -176,7 +176,7 @@ public:
 	void HandleThirdTutorialStep();
 	UFUNCTION()
 	void HandleFinishTutorialStep();
-
+	UFUNCTION(BlueprintCallable)
 	UGVehicleCombatComponent* GetOwnedCombat() const;
 protected:
 	void BeginPlay() override;

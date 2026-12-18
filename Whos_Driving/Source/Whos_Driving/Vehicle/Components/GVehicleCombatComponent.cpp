@@ -372,6 +372,22 @@ void UGVehicleCombatComponent::OnRep_Knockout()
 	RefreshPresentation();
 }
 
+//void UGVehicleCombatComponent::OnRep_Damage()
+//{
+//	if (IsLocallyOwned())
+//	{
+//		OnDamaged.Broadcast(replicatedDamageAmount);
+//	}
+//}
+
+void UGVehicleCombatComponent::Client_OnDamaged_Implementation(float damage)
+{
+	UE_LOG(LogTemp, Warning,
+		TEXT("OnDamaged CLIENT: %s Damage: %f"),
+		*GetNameSafe(GetOwner()), damage);
+	OnDamaged.Broadcast(damage);
+}
+
 void UGVehicleCombatComponent::OnRep_Window()
 {
 	RefreshPresentation();
@@ -779,7 +795,7 @@ float UGVehicleCombatComponent::ApplyDamage(float amount, AController* instigato
 	{
 		health -= applied;
 		OnHealthUpdate.Broadcast(health, maxHealth);
-		OnDamaged.Broadcast(amount);
+		Client_OnDamaged(applied);
 		lastDamageTime = GetServerTime();
 		if (health <= 0.0f)
 		{

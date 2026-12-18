@@ -17,6 +17,7 @@ class UGPlayersDataAsset;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnWeaponAmmoChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthUpdate, float, health, float, maxHealth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDamaged, float, damage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLocalDamaged, float, damage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnZeroHealth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRevive);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSeatChanged);
@@ -165,6 +166,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FOnSeatChanged OnSeatChanged;
+
+	UFUNCTION(Client, Reliable)
+	void Client_OnDamaged(float damage);
 
 	// Weapon order matches AGPlayerController::weaponSelectActions.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Loadout")
