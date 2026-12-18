@@ -100,6 +100,14 @@ private:
 
 	void OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed);
 
+	void OnMeshPhysicsCreated();
+	void OnBoneTransformsFinalized();
+	void RestoreWheelQueryHitboxes();
+	void SyncWheelQueryBodies();
+	void TryAdjustInitialSpawnHeight();
+	bool ApplyBodyMassProperties(float drop, bool bRestore);
+	void CacheOriginalMassProperties();
+
 	TWeakObjectPtr<AActor> lastContactCar;
 	double lastContactTime = -1.0;
 	bool bLandedRam = false;
@@ -112,4 +120,11 @@ private:
 	float ramMinSpeed = 500.0f;
 	float ramBaseDamage = 50.0f;
 	float speedDamageMultiplyerMaximum = 2.0f;
+	FDelegateHandle physicsCreatedHandle;
+	FDelegateHandle boneTransformsFinalizedHandle;
+	bool bPhysicsFixupPending = false;
+	bool bInitialSpawnHeightChecked = false;
+	bool bHasOriginalMassProperties = false;
+	FTransform originalComLocal = FTransform::Identity;
+	FVector originalInertiaTensor = FVector::ZeroVector;
 };

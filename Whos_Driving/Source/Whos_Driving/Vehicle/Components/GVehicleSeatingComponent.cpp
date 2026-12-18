@@ -3,6 +3,7 @@
 #include "GVehicleModule.h"
 #include "GVehicleModuleComponent.h"
 #include "GPlayerCar.h"
+#include "GVehicleImpactShake.h"
 #include "GPlayerController.h"
 #include "Whos_DrivingCharacter.h"
 #include "GVehicleMovementComponent.h"
@@ -38,6 +39,26 @@ AGPlayerCar* UGVehicleSeatingComponent::GetVehicle() const
 bool UGVehicleSeatingComponent::IsAuthority() const
 {
 	return GetOwner() && GetOwner()->HasAuthority();
+}
+
+void UGVehicleSeatingComponent::ShakeOccupants(float scale)
+{
+	if (!IsAuthority() || scale <= 0.f)
+	{
+		return;
+	}
+	for (const auto& occupant : occupantControllers)
+	{
+		if (AGPlayerController* controller = occupant.Get())
+		{
+			controller->ClientStartCameraShake(UGVehicleImpactShake::StaticClass(), scale);
+		}
+	}
+}
+
+void UGVehicleSeatingComponent::ShakeOnModuleLost()
+{
+	ShakeOccupants(0.55f);
 }
 
 void UGVehicleSeatingComponent::BeginPlay()

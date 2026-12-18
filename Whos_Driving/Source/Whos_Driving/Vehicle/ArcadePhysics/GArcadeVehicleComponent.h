@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "GArcadeDriftController.h"
 #include "GArcadeDrivetrain.h"
+#include "GArcadeHandling.h"
 #include "GArcadeVehicleTypes.h"
 #include "Vehicle/Collision/GCarImpactSlip.h"
 #include "GArcadeVehicleComponent.generated.h"
@@ -96,13 +97,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Vehicle|Arcade|Telemetry")
 	bool IsDrifting() const
 	{
-		return driftController.IsDrifting();
+		return bSimpleHandling ? handling.IsDrifting() : driftController.IsDrifting();
 	}
 
 	UFUNCTION(BlueprintPure, Category = "Vehicle|Arcade|Telemetry")
 	bool IsHandbrakeTurning() const
 	{
-		return driftController.GetMode() == EGArcadeSlideMode::HandbrakeTurn;
+		return bSimpleHandling ? handling.IsDrifting() : driftController.GetMode() == EGArcadeSlideMode::HandbrakeTurn;
 	}
 
 	// Degrees between heading and velocity, positive when the car slides to its right.
@@ -180,11 +181,12 @@ private:
 	void UpdateSuspension(FGArcadeChassisFrame& frame);
 	// Adds to queryParams the bodies of other cars the wheel has looked through.
 	void TraceWheel(int32 wheelIndex, const FGArcadeChassisFrame& frame, FCollisionQueryParams& queryParams);
-	void ComputeSuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame);
+	void ComputeSuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame, double rollCorrection);
 	void ApplyAntiRollBars();
 	void ApplySuspensionForce(int32 wheelIndex, const FGArcadeChassisFrame& frame);
 
 	void UpdateDrift(const FGArcadeChassisFrame& frame);
+	void UpdatePlayerHandling(const FGArcadeChassisFrame& frame);
 
 	void UpdateSteering(const FGArcadeChassisFrame& frame);
 	float ComputeMaxSteerAngle(float speed) const;
@@ -232,6 +234,8 @@ private:
 	TArray<FGArcadeWheelRuntime> wheelRuntimes;
 	FGArcadeDrivetrain drivetrain;
 	FGArcadeDriftController driftController;
+	FGArcadeHandling handling;
+	bool bSimpleHandling = false;
 
 	// Degrees, shared by the steered wheels.
 	float currentSteerAngle = 0.0f;

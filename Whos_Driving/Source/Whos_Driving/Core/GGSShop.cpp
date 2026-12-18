@@ -366,7 +366,6 @@ void AGGSShop::UpgradeAcceleration()
 	int32 maxLevel = movementComponent->maxAccelerationLevel;
 	if (level < maxLevel)
 	{
-		movementComponent->SetUpgradeLevels(level + 1, movementComponent->currentMaxSpeedLevel);
 		int32 baseCost = dataAsset->baseUpgradePriceAcceleration;
 		int32 actualCost = baseCost*pow(dataAsset->priceGrowthExpBase, level - 1);
 		if (money >= actualCost)

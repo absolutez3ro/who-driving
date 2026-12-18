@@ -698,7 +698,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 
 		if (bJustSpawned && situation.lead < 0.0f && situation.playerSpeed > rollingStartMinimumPlayerSpeed)
 		{
-			body->SetPhysicsLinearVelocity(bodyForward * FMath::Min(situation.playerSpeed * rollingStartSpeedShare, profile.MaxSpeed));
+			body->SetPhysicsLinearVelocity(carForward * FMath::Min(situation.playerSpeed * rollingStartSpeedShare, profile.MaxSpeed));
 			bHasLastVelocity = false;
 		}
 	}
@@ -887,11 +887,11 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 		{
 			const float onLine = FMath::GetMappedRangeValueClamped(
 				FVector2f(assistFullHeadingError, assistNoHeadingError), FVector2f(1.0f, 0.0f), FMath::Abs(headingError));
-			body->AddForce(bodyForward * (push * onLine), NAME_None, true);
+			body->AddForce(carForward * (push * onLine), NAME_None, true);
 		}
 		else if (speed > brakeMinimumSpeed)
 		{
-			body->AddForce(bodyForward * -push, NAME_None, true);
+			body->AddForce(carForward * -push, NAME_None, true);
 		}
 	}
 

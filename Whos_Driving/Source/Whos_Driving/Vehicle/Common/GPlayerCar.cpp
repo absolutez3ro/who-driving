@@ -15,6 +15,7 @@
 #include "Components/ChildActorComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/DamageEvents.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GVehicleMovementComponent.h"
 #include "InputActionValue.h"
@@ -61,6 +62,29 @@ AGPlayerCar::AGPlayerCar(const FObjectInitializer& objectInitializer) : Super(ob
 	bReplicates = true;
 	SetReplicateMovement(true);
 	InitSeats();
+
+	// Downward ceiling strips. Limit the direct light to each row and keep it
+	// out of indirect lighting so the car does not illuminate the street.
+	auto addCabinLight = [this](FName name, float x, float lumens)
+	{
+		auto* light = CreateDefaultSubobject<URectLightComponent>(name);
+		light->SetupAttachment(GetMesh());
+		light->SetMobility(EComponentMobility::Movable);
+		light->SetRelativeLocationAndRotation(FVector(x, 0, 151), FRotator(-90, 0, 0));
+		light->SetIntensityUnits(ELightUnits::Lumens);
+		light->SetIntensity(lumens);
+		light->SetLightColor(FLinearColor(1.0f, 0.84f, 0.68f));
+		light->SetSourceWidth(60.f);
+		light->SetSourceHeight(16.f);
+		light->SetAttenuationRadius(128.f);
+		light->SetSpecularScale(0.12f);
+		light->SetIndirectLightingIntensity(0.f);
+		light->SetVolumetricScatteringIntensity(0.f);
+		light->SetCastShadows(true);
+	};
+	addCabinLight(TEXT("CabinDashboard"), 38.f, 4.0f);
+	addCabinLight(TEXT("CabinRear"), -79.f, 3.0f);
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ammoBoxMesh(TEXT("/Engine/BasicShapes/Cube"));
 	ammoBox = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VehicleAmmoBox"));
 	ammoBox->SetupAttachment(GetMesh());
@@ -498,6 +522,10 @@ void AGPlayerCar::BeginPlay()
 	if (HasAuthority())
 	{
 		seatingComponent->LogRepairAccessProblems();
+		for (UGVehicleModule* module : moduleComponent->GetModules())
+		{
+			module->OnDestroyedByDamage.AddUObject(seatingComponent, &UGVehicleSeatingComponent::ShakeOnModuleLost);
+		}
 	}
 
 	movementComponent->SubscribeOnDelegates();

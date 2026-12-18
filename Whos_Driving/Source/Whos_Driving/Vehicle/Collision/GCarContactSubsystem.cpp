@@ -11,6 +11,8 @@
 #include "PhysicsEngine/BodyInstance.h"
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
 #include "Vehicle/Collision/GCarContactRules.h"
+#include "GVehicleImpactShake.h"
+#include "GVehicleSeatingComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCarContact, Log, All);
 
@@ -143,11 +145,14 @@ namespace
 		TArray<FGCarContactRam> rams;
 		TArray<FGCarContactKnock> knocks;
 		TArray<FGCarContactKnock> wallKnocks;
+		TArray<FGCarContactKnock> impacts;
 
 		void Reset()
 		{
 			rams.Reset();
 			knocks.Reset();
+			wallKnocks.Reset();
+			impacts.Reset();
 		}
 	};
 }
@@ -173,6 +178,7 @@ private:
 	void OnContactModification_Internal(Chaos::FCollisionContactModifier& modifier) override;
 
 	const FGCarContactCar* FindCar(const Chaos::FGeometryParticleHandle& particle) const;
+	void ReportImpact(Chaos::FContactPairModifier& pair, const FGCarContactCar* firstCar, const FGCarContactCar* secondCar);
 	void ModifyCarContact(Chaos::FContactPairModifier& pair, const FGCarContactCar& firstCar, const FGCarContactCar& secondCar);
 	void ModifyWallContact(Chaos::FContactPairModifier& pair, const FGCarContactCar& car, int32 carIndex);
 	void TellKnock(const FGCarContactCar& car, double speed);
@@ -194,7 +200,7 @@ void FGCarContactCallback::OnContactModification_Internal(Chaos::FCollisionConta
 		bDebug = input->bDebug;
 	}
 
-	if (!bEnabled || cars.IsEmpty())
+	if (cars.IsEmpty())
 	{
 		return;
 	}
@@ -209,6 +215,14 @@ void FGCarContactCallback::OnContactModification_Internal(Chaos::FCollisionConta
 
 		const FGCarContactCar* firstCar = FindCar(*particles[0]);
 		const FGCarContactCar* secondCar = FindCar(*particles[1]);
+		if ((firstCar && firstCar->bPlayerCar) || (secondCar && secondCar->bPlayerCar))
+		{
+			ReportImpact(pair, firstCar, secondCar);
+		}
+		if (!bEnabled)
+		{
+			continue;
+		}
 		if (firstCar && secondCar)
 		{
 			ModifyCarContact(pair, *firstCar, *secondCar);
@@ -227,6 +241,47 @@ const FGCarContactCar* FGCarContactCallback::FindCar(const Chaos::FGeometryParti
 	{
 		return car.particleId == particleId;
 	});
+}
+
+void FGCarContactCallback::ReportImpact(Chaos::FContactPairModifier& pair, const FGCarContactCar* firstCar, const FGCarContactCar* secondCar)
+{
+	if (pair.GetIsProbe() || pair.GetNumContacts() == 0)
+	{
+		return;
+	}
+	const int32 index = pair.GetDeepestContactIndex();
+	if (index < 0 || pair.IsContactPointDisabled(index))
+	{
+		return;
+	}
+
+	// Ignore the road, including suspension travel on ramps and seams.
+	const FVector normal = pair.GetWorldNormal(index);
+	if (FMath::Abs(normal.Z) >= rules.wallSteepness)
+	{
+		return;
+	}
+
+	// Chaos normals point from the second body to the first. Static obstacles
+	// have no velocity handle. Measure closing speed before the solver responds.
+	const auto particles = pair.GetParticlePair();
+	const auto velocity = [&particles](int32 i) -> FVector
+	{
+		const auto* moving = particles[i]->CastToKinematicParticle();
+		return moving ? moving->GetV() : FVector::ZeroVector;
+	};
+	const double speed = FVector::DotProduct(velocity(1) - velocity(0), normal);
+	if (speed <= UGVehicleImpactShake::MinImpactSpeed || pair.GetSeparation(index) > speed * GetDeltaTime_Internal())
+	{
+		return;
+	}
+	for (const FGCarContactCar* car : {firstCar, secondCar})
+	{
+		if (car && car->bPlayerCar)
+		{
+			GetProducerOutputData_Internal().impacts.Add({car->particleId, static_cast<float>(speed)});
+		}
+	}
 }
 
 void FGCarContactCallback::ModifyCarContact(Chaos::FContactPairModifier& pair, const FGCarContactCar& firstCar, const FGCarContactCar& secondCar)
@@ -547,6 +602,13 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 
 	while (Chaos::TSimCallbackOutputHandle<FGCarContactOutput> output = callback->PopOutputData_External())
 	{
+		for (const FGCarContactKnock& report : output->impacts)
+		{
+			if (FGCarBody* car = FindCar(report.car))
+			{
+				car->impactSpeed = FMath::Max(car->impactSpeed, report.speed);
+			}
+		}
 		for (const FGCarContactKnock& report : output->knocks)
 		{
 			if (FGCarBody* car = FindCar(report.car))
@@ -610,9 +672,19 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 	input->bDebug = contactDebugVariable.GetValueOnGameThread() != 0;
 	input->rules = ReadRules();
 	input->cars.Reset();
-	for (const FGCarBody& car : bodies)
+	for (FGCarBody& car : bodies)
 	{
 		const UPrimitiveComponent* body = car.body.Get();
+		AActor* owner = body ? body->GetOwner() : nullptr;
+		if (car.impactSpeed > 0.f && now >= car.nextShakeTime && owner && owner->HasAuthority())
+		{
+			if (auto* seats = owner->FindComponentByClass<UGVehicleSeatingComponent>())
+			{
+				seats->ShakeOccupants(UGVehicleImpactShake::ImpactScale(car.impactSpeed));
+				car.nextShakeTime = now + 0.18;
+			}
+		}
+		car.impactSpeed = 0.f;
 		const int32 particleId = body ? GetParticleId(*body) : INDEX_NONE;
 		if (particleId != INDEX_NONE)
 		{
