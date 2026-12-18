@@ -41,6 +41,8 @@ class WHOS_DRIVING_API UGVehicleCombatComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	UFUNCTION()
+	void OnRep_IsAiming();
 	UFUNCTION(BlueprintPure)
 	float GetCurrentSpread();
 	TArray<TObjectPtr<AGVehicleWeapon>>& GetWeapons();
@@ -52,7 +54,8 @@ public:
 	bool RequestWindowSide(bool bLeftSide, const FVector& viewDirection);
 	bool SelectWeapon(int32 weaponIndex);
 	bool SetTrigger(bool bPressed, const FVector& direction);
-	bool SetAiming(bool bNewAiming);
+	UFUNCTION(Server, Reliable)
+	void SetAiming(bool bNewAiming);
 	bool RequestReload();
 	bool ChangeFireMode();
 	void UpdateView(const FVector& direction);
@@ -198,7 +201,7 @@ protected:
 	FGVehicleWindowState windowState;
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Combat")
 	FVector_NetQuantizeNormal aimDirection = FVector::ForwardVector;
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Combat")
+	UPROPERTY(ReplicatedUsing = OnRep_IsAiming, BlueprintReadOnly, Category = "Combat")
 	bool bAiming = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Health, BlueprintReadOnly, Category = "Combat|Health")

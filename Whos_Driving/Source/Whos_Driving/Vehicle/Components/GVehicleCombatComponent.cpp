@@ -571,16 +571,19 @@ void UGVehicleCombatComponent::TryFire()
 	}
 }
 
-bool UGVehicleCombatComponent::SetAiming(bool bNewAiming)
+void UGVehicleCombatComponent::SetAiming_Implementation(bool bNewAiming)
 {
 	if (!IsAuthority())
 	{
-		return false;
+		return;
 	}
 	bAiming = bNewAiming && CanFire();
 	GetOwner()->ForceNetUpdate();
+	OnRep_IsAiming();
+}
+void UGVehicleCombatComponent::OnRep_IsAiming()
+{
 	onAimingChanged.Broadcast();
-	return bAiming == bNewAiming;
 }
 
 float UGVehicleCombatComponent::GetCurrentSpread()
