@@ -39,7 +39,7 @@ void AGRaceFinish::OnOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* O
 		return;
 	}
 
-	const bool bRaceStarted = gameState->IsTimerRunning() || gameState->elapsedTime > 0.0f;
+	const bool bRaceStarted = gameState->IsTimerRunning() || gameState->elapsedTimeSeconds > 0.0f;
 	if (ActorHasTag(StartLineTag))
 	{
 		if (!bRaceStarted)

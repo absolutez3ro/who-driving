@@ -74,10 +74,10 @@ public:
 	FOnSafeTimerEnd OnSafeTimerEnd;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race|Timer")
-	float remainingTime = 0.0f;
+	float remainingTimeSeconds = 0.0f;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race|Timer")
-	float elapsedTime = 0.0f;
+	float elapsedTimeSeconds = 0.0f;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Race|Timer")
 	bool bTimerRunning = false;
@@ -98,7 +98,10 @@ public:
 	bool IsTimerRunning() const;
 
 	UFUNCTION(BlueprintPure, Category = "Race|Timer")
-	FText GetRemainingTimeText() const;
+	FText GetCurrentTimeText() const;
+
+	UFUNCTION(BlueprintPure, Category = "Race|Timer")
+	FText GetBonusTimeText() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Race|Timer")
 	float GetCollarSpeed() const
@@ -144,7 +147,6 @@ protected:
 
 	UFUNCTION()
 	void OnRep_RaceFailed();
-	void BroadcastTimerUpdate();
 protected:
 	TObjectPtr<AGEnemySpawner> enemySpawner;
 
@@ -174,7 +176,7 @@ protected:
 	int32 enemyKills = 0;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Race|Timer")
-	float timeBonusThreshold = 10.0f;
+	float timeBonusThresholdSeconds = 10.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RaceFailed, BlueprintReadOnly, Category = "Race")
 	bool bRaceFailed = false;

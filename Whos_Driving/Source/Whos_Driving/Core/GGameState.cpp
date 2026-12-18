@@ -67,13 +67,13 @@ void AGGameState::BeginPlay()
 
 			if (DataAssetLevelPath == CurrentLevelPath)
 			{
-				timeBonusThreshold = LevelData.Value;
+				timeBonusThresholdSeconds = LevelData.Value;
 				bLevelFound = true;
 
 				UE_LOG(LogTemp, Warning,
 					TEXT("FOUND TIMER! Level: %s, Time: %.2f"),
 					*CurrentLevelPath,
-					timeBonusThreshold);
+					timeBonusThresholdSeconds);
 
 				break;
 			}
@@ -127,8 +127,8 @@ void AGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AGGameState, repairParts);
 	DOREPLIFETIME(AGGameState, enemyKills);
-	DOREPLIFETIME(AGGameState, remainingTime);
-	DOREPLIFETIME(AGGameState, elapsedTime);
+	DOREPLIFETIME(AGGameState, remainingTimeSeconds);
+	DOREPLIFETIME(AGGameState, elapsedTimeSeconds);
 	DOREPLIFETIME(AGGameState, bTimerRunning);
 	DOREPLIFETIME(AGGameState, bHaveTime);
 	DOREPLIFETIME(AGGameState, bRaceFailed);
@@ -193,13 +193,12 @@ void AGGameState::StartRaceTimer()
 		return;
 	}
 
-	remainingTime = timeBonusThreshold;
-	elapsedTime = 0.0f;
+	remainingTimeSeconds = timeBonusThresholdSeconds;
+	elapsedTimeSeconds = 0.0f;
 	bTimerRunning = true;
 	bHaveTime = true;
 	SetActorTickEnabled(true);
 	ForceNetUpdate();
-	BroadcastTimerUpdate();
 }
 
 void AGGameState::StopRaceTimer()
@@ -212,7 +211,6 @@ void AGGameState::StopRaceTimer()
 	bTimerRunning = false;
 	SetActorTickEnabled(false);
 	ForceNetUpdate();
-	BroadcastTimerUpdate();
 }
 
 void AGGameState::SetFinish()
@@ -236,32 +234,9 @@ void AGGameState::Tick(float deltaTime)
 		return;
 	}
 
-	elapsedTime += deltaTime;
-	remainingTime = FMath::Max(0.0f, timeBonusThreshold - elapsedTime);
+	elapsedTimeSeconds += deltaTime;
+	remainingTimeSeconds = FMath::Max(0.0f, timeBonusThresholdSeconds - elapsedTimeSeconds);
 
-	static constexpr float broadcastInterval = 0.1f;
-	static float timeSinceLastBroadcast = 0.0f;
-	timeSinceLastBroadcast += deltaTime;
-	if (timeSinceLastBroadcast >= broadcastInterval)
-	{
-		timeSinceLastBroadcast = 0.0f;
-		BroadcastTimerUpdate();
-	}
-
-	if (remainingTime <= 0.0f)
-	{
-		bTimerRunning = false;
-		bHaveTime = false;
-		SetActorTickEnabled(false);
-		ForceNetUpdate();
-		BroadcastTimerUpdate();
-	}
-}
-
-
-void AGGameState::BroadcastTimerUpdate()
-{
-	ForceNetUpdate();
 }
 
 void AGGameState::HandleCollarActivate()
@@ -373,9 +348,17 @@ void AGGameState::HandleNewCheckpoint(int32 checkpointIndex)
 	enemySpawner->SpawnWave_Implementation(checkpointIndex);
 }
  
-FText AGGameState::GetRemainingTimeText() const
+FText AGGameState::GetCurrentTimeText() const
 {
-	const int32 totalSeconds = FMath::CeilToInt(remainingTime);
+	const int32 totalSeconds = FMath::CeilToInt(elapsedTimeSeconds);
+	const int32 minutes = totalSeconds / 60;
+	const int32 seconds = totalSeconds % 60;
+	return FText::FromString(FString::Printf(TEXT("%02d:%02d"), minutes, seconds));
+}
+
+FText AGGameState::GetBonusTimeText() const
+{
+	const int32 totalSeconds = FMath::CeilToInt(timeBonusThresholdSeconds);
 	const int32 minutes = totalSeconds / 60;
 	const int32 seconds = totalSeconds % 60;
 	return FText::FromString(FString::Printf(TEXT("%02d:%02d"), minutes, seconds));
