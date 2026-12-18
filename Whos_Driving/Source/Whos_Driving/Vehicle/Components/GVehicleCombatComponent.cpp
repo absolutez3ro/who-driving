@@ -779,6 +779,7 @@ float UGVehicleCombatComponent::ApplyDamage(float amount, AController* instigato
 	{
 		health -= applied;
 		OnHealthUpdate.Broadcast(health, maxHealth);
+		OnDamaged.Broadcast(amount);
 		lastDamageTime = GetServerTime();
 		if (health <= 0.0f)
 		{

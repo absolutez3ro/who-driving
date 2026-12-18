@@ -313,6 +313,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UGSkillCheckDataAsset> skillCheckDataSingle;
 	TObjectPtr<UGSkillCheckDataAsset> skillCheckData;
+	UPROPERTY(BlueprintReadOnly, Category = "Combat")
+	TWeakObjectPtr<UGVehicleCombatComponent> combatSource;
 private:
 	void RequestWindowToggle();
 	void RefreshSeatedCombatInput(UEnhancedInputLocalPlayerSubsystem& input);
@@ -346,7 +348,6 @@ private:
 	bool bSkillCheckActive = false;
 	bool bKnockedOut = false;
 	// The character whose ammunition and health OnWeaponAmmoChanged and OnHealthChanged report.
-	TWeakObjectPtr<UGVehicleCombatComponent> combatSource;
 	TWeakObjectPtr<AWhos_DrivingCharacter> reviveTarget;
 	FTimerHandle reviveTimer;
 	bool bForceVehicleInputDisable = false;
