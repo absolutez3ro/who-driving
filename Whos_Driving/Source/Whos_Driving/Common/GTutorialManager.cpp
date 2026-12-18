@@ -55,6 +55,30 @@ void AGTutorialManager::HandleSkillcheckSuccess()
 	}
 }
 
+void AGTutorialManager::HandleRepairButton()
+{
+	if (currentStep == ETutorialStep::ShopRepair)
+	{
+		NextStep();
+	}
+}
+
+void AGTutorialManager::HandleUpgradeButton()
+{
+	if (currentStep == ETutorialStep::ShopUpgrades)
+	{
+		NextStep();
+	}
+}
+
+void AGTutorialManager::HandleFinishButton()
+{
+	if (currentStep == ETutorialStep::ClickFinish)
+	{
+		NextStep();
+	}
+}
+
 void AGTutorialManager::BeginPlay()
 {
 	Super::BeginPlay();
@@ -65,11 +89,14 @@ void AGTutorialManager::StartFirstMonologue()
 {
 	SubscribeOnDelegates();
 	OnTutorialStarted.Broadcast();
-	currentStep = ETutorialStep::WASDControls;
+	if (FTutorialStepEntry* step = &tutorialSteps[currentStepIndex])
+	{
+		currentStep = step->step;
+		currentMonologue = step->monologue;
+	}
 	if (UGMonologueSubsystem* monologueManager = GetGameInstance()->GetSubsystem<UGMonologueSubsystem>())
 	{
 		monologueManager->OnMonologueFinished.AddDynamic(this, &AGTutorialManager::HandleMonologueFinished);
-		currentMonologue = tutorialSteps.FindRef(currentStep);
 		monologueManager->StartMonologue(currentMonologue);
 	}
 }
@@ -112,6 +139,10 @@ void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 		}
 		case ETutorialStep::Finish:
 		{
+			OnFinishStep.Broadcast();
+		}
+		case ETutorialStep::End:
+		{
 			if (UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance()))
 			{
 				if (UGSaveFileManager* SaveManager = GI->GetSaveManager())
@@ -119,7 +150,8 @@ void AGTutorialManager::StartNewStep(ETutorialStep newStep)
 					SaveManager->MarkTutorialCompleted();
 				}
 			}
-			OnFinishStep.Broadcast();
+			GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("TUTORIAL END"));
+			OnTutorialEnd.Broadcast();
 		}
 		default:
 			break;
@@ -208,31 +240,11 @@ void AGTutorialManager::SpawnTutorialEnemy()
 void AGTutorialManager::NextStep()
 {
 	currentStepIndex++;
-	if (TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* pair = GetPairByIndex(tutorialSteps, currentStepIndex))
+	if (FTutorialStepEntry* step = &tutorialSteps[currentStepIndex])
 	{
-		currentStep = pair->Key;
-		currentMonologue = pair->Value;
+		currentStep = step->step;
+		currentMonologue = step->monologue;
 		StartNewMonologue();
 		StartNewStep(currentStep);
 	}
 }
-
-TPair<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>* AGTutorialManager::GetPairByIndex(TMap<ETutorialStep, TObjectPtr<UGMonologueDataAsset>>& map, int32 index)
-{
-	if (index < 0 || index >= map.Num())
-	{
-		return nullptr;
-	}
-
-	int32 currentIndex = 0;
-	for (auto& pair : map)
-	{
-		if (currentIndex == index)
-		{
-			return &pair;
-		}
-		currentIndex++;
-	}
-	return nullptr;
-}
-

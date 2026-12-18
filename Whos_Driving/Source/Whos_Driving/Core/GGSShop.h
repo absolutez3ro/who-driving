@@ -133,4 +133,9 @@ public:
 	void UpgradeRifleMagazineCapacity();
 	UFUNCTION(BlueprintAuthorityOnly, BlueprintCallable)
 	void OnLevelEnd();
+
+private:
+	bool bIsTutorial = false;
+	void CheckIsItTutorial();
+	void TryToTutorialDamage();
 };
