@@ -46,7 +46,7 @@ public:
 	UFUNCTION()
 	void OnRep_IsAiming();
 	UFUNCTION(BlueprintPure)
-	float GetCurrentSpread();
+	float GetSpread();
 	TArray<TObjectPtr<AGVehicleWeapon>>& GetWeapons();
 	UGVehicleCombatComponent();
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& outLifetimeProps) const override;

@@ -602,7 +602,7 @@ void UGVehicleCombatComponent::OnRep_IsAiming()
 	onAimingChanged.Broadcast();
 }
 
-float UGVehicleCombatComponent::GetCurrentSpread()
+float UGVehicleCombatComponent::GetSpread()
 {
 
 	AGVehicleWeapon* weapon = GetCurrentWeapon();
@@ -611,7 +611,7 @@ float UGVehicleCombatComponent::GetCurrentSpread()
 		return 0.0f;
 	}
 	UGWeaponDefinition* definition = weapon->GetDefinition();
-	return definition->SpreadDegrees * (bAiming ? definition->AimSpreadMultiplier : 1.0f);
+	return definition->SpreadDegrees;
 }
 bool UGVehicleCombatComponent::RequestReload()
 {
