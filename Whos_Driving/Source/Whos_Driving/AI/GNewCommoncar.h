@@ -109,4 +109,7 @@ private:
 
 	// How far the centre of mass is moved down right now, cm.
 	float centerOfMassDrop = 0.0f;
+	float ramMinSpeed = 500.0f;
+	float ramBaseDamage = 50.0f;
+	float speedDamageMultiplyerMaximum = 2.0f;
 };

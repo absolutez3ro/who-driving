@@ -44,6 +44,7 @@ void UGSaveFileManager::ApplySaveSettingsData()
 	}
 	UGameUserSettings* settings = UGameUserSettings::GetGameUserSettings();
 	settings->SetFullscreenMode(gameSettings->fullScreen);
+	settings->SetOverallScalabilityLevel(gameSettings->generalScalabilityLevel);
 	switch (gameSettings->fullScreen)
 	{
 	case EWindowMode::Fullscreen:
@@ -184,6 +185,14 @@ void UGSaveFileManager::SetSFXVolume(float newSFXVolume)
 	}
 	SaveGameSettingsData();
 }
+
+void UGSaveFileManager::SetGraphicQuality(int32 newScalability)
+{
+	gameSettings->generalScalabilityLevel = newScalability;
+	ApplySaveSettingsData();
+}
+
+
 
 void UGSaveFileManager::MarkTutorialCompleted()
 {

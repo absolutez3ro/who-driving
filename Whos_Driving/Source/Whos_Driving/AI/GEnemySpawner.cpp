@@ -6,32 +6,6 @@
 #include "GGIWhosDriving.h"
 #include "HAL/IConsoleManager.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogEnemySpawner, Log, All);
-
-#if !UE_BUILD_SHIPPING
-namespace
-{
-	constexpr int32 spawnerMostBusesAtOnce = 6;
-
-	void SpawnBusesFromConsole(const TArray<FString>& arguments, UWorld* world)
-	{
-		TActorIterator<AGEnemySpawner> spawner(world);
-		if (!world || !spawner)
-		{
-			UE_LOG(LogEnemySpawner, Warning, TEXT("wd.AI.SpawnBus: there is no enemy spawner on this map"));
-			return;
-		}
-
-		const int32 count = arguments.IsEmpty() ? 1 : FCString::Atoi(*arguments[0]);
-		spawner->SpawnBuses(FMath::Clamp(count, 1, spawnerMostBusesAtOnce));
-	}
-
-	FAutoConsoleCommandWithWorldAndArgs spawnBusCommand(
-		TEXT("wd.AI.SpawnBus"),
-		TEXT("Development, server only: puts BUS-IK on the road behind the player car. Usage: wd.AI.SpawnBus [count]."),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SpawnBusesFromConsole));
-}
-#endif
 
 
 void AGEnemySpawner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -64,10 +38,12 @@ void AGEnemySpawner::BeginPlay()
 	if (spawnerData)
 	{
 		waves = spawnerData->waves;
-		busWaves = spawnerData->busWaves;
 		collectiveHp.SetNum(waves.Num());
 		maxCollectiveHp.SetNum(waves.Num());
 		spawnDistance = spawnerData->spawnDistance;
+		commonCarPrice = spawnerData->commonCarPrice;
+		busPrice = spawnerData->busPrice;
+		presenceTable = spawnerData->presenceTable;
 	}
 	else
 	{
@@ -173,42 +149,59 @@ void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 	int32 actualIndex = FMath::Min(waveIndex + wavesKilled, waves.Num()-1);
 	collectiveHp[actualIndex]=0;
 	maxCollectiveHp[actualIndex] = 0;
-	int32 waveSize = 1;
-	if (waves.IsValidIndex(actualIndex))
+	int32 wavePoints = 1;
+	FSpawnPresenceRow wavePresence;
+	wavePresence.busPresence = false;
+	wavePresence.commonCarPresence = false;
+	if (waves.IsValidIndex(actualIndex)&& presenceTable.IsValidIndex(actualIndex))
 	{
-		waveSize = waves[actualIndex];
+		wavePoints = waves[actualIndex];
+		wavePresence = presenceTable[actualIndex];
 	}
 	else
 	{
-		if (waves.Num() != 0)
+		if (waves.Num() != 0 && presenceTable.Num()!=0 )
 		{
-			waveSize = waves.Last();
+			wavePoints = waves.Last();
+			wavePresence = presenceTable.Last();
 		}
 	}
-	const int32 busCount = busCarClass && busWaves.IsValidIndex(actualIndex) ? FMath::Max(busWaves[actualIndex], 0) : 0;
-	const int32 total = waveSize + busCount;
-	for (int32 i =0; i< waveSize; i++)
-	{
-		SpawnEnemy(enemyCarClass, i, total, actualIndex);
+	TArray<TSubclassOf<AGNewCommoncar>> enemiesToSpawn;
+
+	TArray<int32> spawnableEnemies;
+	while (wavePoints >0)
+	{	
+		// constructing possible enemies
+		spawnableEnemies.Empty();
+		if (wavePresence.commonCarPresence && wavePoints>= commonCarPrice)
+		{
+			spawnableEnemies.Add(commonCarPrice);
+		}
+		if (wavePresence.busPresence && wavePoints >= busPrice)
+		{
+			spawnableEnemies.Add(busPrice);
+		}
+		// randoming a price
+		if (spawnableEnemies.Num()==0)
+		{
+			return;
+		}
+		int32 enemyPrice = spawnableEnemies[FMath::RandRange(0, spawnableEnemies.Num()-1)];
+		if (enemyPrice==commonCarPrice)
+		{
+			enemiesToSpawn.Add(enemyCarClass);
+		}
+		else if (enemyPrice == busPrice)
+		{
+			enemiesToSpawn.Add(busCarClass);
+		}
+		wavePoints -= enemyPrice;
 	}
 
-	for (int32 i = 0; i < busCount; i++)
+	const int32 total = enemiesToSpawn.Num();
+	for (int32 i =0; i< total; i++)
 	{
-		SpawnEnemy(busCarClass, waveSize + i, total, actualIndex);
-	}
-}
-
-void AGEnemySpawner::SpawnBuses(int32 count)
-{
-	if (!HasAuthority() || !busCarClass)
-	{
-		UE_LOG(LogEnemySpawner, Warning, TEXT("BUS-IK is spawned on the server, by a spawner that has its Bus Car Class set"));
-		return;
-	}
-
-	for (int32 i = 0; i < count; i++)
-	{
-		SpawnEnemy(busCarClass, i, count, INDEX_NONE);
+		SpawnEnemy(enemiesToSpawn[i], i, total, actualIndex);
 	}
 }
 

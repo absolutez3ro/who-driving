@@ -155,6 +155,7 @@ void UGVehicleCombatComponent::BeginPlay()
 	reviveHealth = playerData->ReviveHealth;
 	reviveTimeSeconds = playerData->ReviveTimeSeconds;
 	OnHealthUpdate.Broadcast(health, maxHealth);
+	onAimingChanged.Broadcast();
 }
 
 void UGVehicleCombatComponent::SpawnLoadout()
@@ -345,6 +346,7 @@ bool UGVehicleCombatComponent::SelectWeapon(int32 weaponIndex)
 	equipStartTime = GetServerTime();
 	OnRep_Loadout();
 	GetOwner()->ForceNetUpdate();
+	onAimingChanged.Broadcast();
 	return true;
 }
 
@@ -585,17 +587,32 @@ void UGVehicleCombatComponent::TryFire()
 	}
 }
 
-bool UGVehicleCombatComponent::SetAiming(bool bNewAiming)
+void UGVehicleCombatComponent::SetAiming_Implementation(bool bNewAiming)
 {
 	if (!IsAuthority())
 	{
-		return false;
+		return;
 	}
 	bAiming = bNewAiming && CanFire();
 	GetOwner()->ForceNetUpdate();
-	return bAiming == bNewAiming;
+	OnRep_IsAiming();
+}
+void UGVehicleCombatComponent::OnRep_IsAiming()
+{
+	onAimingChanged.Broadcast();
 }
 
+float UGVehicleCombatComponent::GetCurrentSpread()
+{
+
+	AGVehicleWeapon* weapon = GetCurrentWeapon();
+	if (!weapon)
+	{
+		return 0.0f;
+	}
+	UGWeaponDefinition* definition = weapon->GetDefinition();
+	return definition->SpreadDegrees * (bAiming ? definition->AimSpreadMultiplier : 1.0f);
+}
 bool UGVehicleCombatComponent::RequestReload()
 {
 	AGVehicleWeapon* weapon = GetCurrentWeapon();

@@ -477,6 +477,9 @@ void UGGIWhosDriving::FindSteamSessions()
 				GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("Failed to start searching for sessions!"));
 			}
 		}
+	}else
+	{
+		FindLANSessions();
 	}
 }
 
@@ -672,6 +675,7 @@ bool UGGIWhosDriving::JoinSession(const FOnlineSessionSearchResult& sessionToJoi
 	if (!sessionInterface.IsValid())
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 15.0f, FColor::Red, TEXT("SESSION INTERFACE INVALID"));
+
 		return false;
 	}
 

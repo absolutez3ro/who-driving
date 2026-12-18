@@ -26,6 +26,7 @@ class WHOS_DRIVING_API UGArcadeVehicleComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+
 	UGArcadeVehicleComponent();
 
 	void TickComponent(float deltaTime, ELevelTick tickType, FActorComponentTickFunction* thisTickFunction) override;
@@ -133,7 +134,6 @@ public:
 
 	// Share of their sideways grip the tyres have after a knock: 1 when they hold as usual.
 	float GetImpactGripShare() const { return impactSlip.GetGripShare(); }
-
 protected:
 	void BeginPlay() override;
 
@@ -245,6 +245,6 @@ private:
 	// Seconds without any wheel contact.
 	float airborneTime = 0.0f;
 	float engineTorqueMultiplier = 1.0f;
-	float speedKmh = 0.0f;
 	float forwardSpeedKmh = 0.0f;
+	float speedKmh = 0.0f;
 };

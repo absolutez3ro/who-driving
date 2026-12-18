@@ -472,6 +472,8 @@ void AGPlayerCar::BeginPlay()
 	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
 	{
 		contacts->RegisterCar(*GetMesh(), true);
+		ramHandle = contacts->OnCarRammed.AddUObject(this, &AGPlayerCar::OnCarRammed);
+		wallRamHandle = contacts->OnWallRammed.AddUObject(this, &AGPlayerCar::OnWallRammed);
 	}
 
 	TInlineComponentArray<USkeletalMeshComponent*> meshes(this);
@@ -530,9 +532,9 @@ void AGPlayerCar::BeginPlay()
 	RecalculateCarHealth();
 	for (auto& module : moduleComponent->GetModules())
 	{
-		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 5.0f, FColor::Blue, module->moduleId.ToString(), true);
+		//GEngine->AddOnScreenDebugMessage(INDEX_NONE, 5.0f, FColor::Blue, module->moduleId.ToString(), true);
 	}
-	GEngine->AddOnScreenDebugMessage(0, 5.0f, FColor::Red, FString::FromInt(currentCarHealth), true);
+	//GEngine->AddOnScreenDebugMessage(0, 5.0f, FColor::Red, FString::FromInt(currentCarHealth), true);
 
 	if (AGGameState* gs = GetWorld()->GetGameState<AGGameState>())
 	{
@@ -635,6 +637,12 @@ void AGPlayerCar::LoadCarData()
 {
 	baseCarHealth = carData->BaseCarHealth;
 	failureDamagePercent = carData->FailureDamagePercent;
+	playerRamModifier = carData->playerRamModifier;
+	ramBaseDamageDoor = carData->ramBaseDamageDoor;
+	ramBaseDamageEngine = carData->ramBaseDamageEngine;
+	ramMinSpeed = carData->ramMinSpeed;
+	ramBaseDamageElectrician = carData->ramBaseDamageElectrician;
+	speedDamageMultiplyerMaximum = carData->speedDamageMultiplyerMaximum;
 	TArray<TObjectPtr<UGVehicleWheelModule>> wheels = moduleComponent->GetModulesOfType<UGVehicleWheelModule>();
 	for (auto& wheel : wheels)
 	{
@@ -838,7 +846,7 @@ void AGPlayerCar::SpawnDriver_Implementation(APlayerController* playerController
 		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("spawned driver, initializing"));
 		driverCharacter->SetReplicates(true);
 		seatingComponent->InitializeDriver(controller, driverCharacter, seatIndex);
-		driverCharacter->SetReplicateMovement(false);
+		//driverCharacter->SetReplicateMovement(false);
 	}
 	else
 	{
@@ -1098,4 +1106,95 @@ float AGPlayerCar::GetCarSpeed() const
 
 	const float AvgCmS = Count > 0 ? SumCmS / Count : 0.f;
 	return AvgCmS * 0.036f;   // cm/s -> km/h
+}
+
+
+void AGPlayerCar::OnCarRammed_Implementation(UPrimitiveComponent* rammer, UPrimitiveComponent* target, float speed)
+{
+	if (!target || !rammer)
+	{
+		return;
+	}
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (speed<= ramMinSpeed)
+	{
+		return;
+	}
+	float ramMultiplyer = 1.0f;
+	FVector enemyLoc;
+	FVector playerLoc;
+	if (rammer == GetMesh())
+	{
+		ramMultiplyer = playerRamModifier;
+		enemyLoc = target->GetComponentLocation();
+		playerLoc = rammer->GetComponentLocation();
+	}
+	else
+	{
+		playerLoc = target->GetComponentLocation();
+		enemyLoc = rammer->GetComponentLocation();
+	}
+	const FVector toEnemy = enemyLoc - playerLoc;
+	float side = FVector::DotProduct(GetActorRightVector(), toEnemy);
+	const bool front = FVector::DotProduct(GetActorForwardVector(), toEnemy)>=0;
+	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Cyan, FString::Printf(TEXT("ram side : %f, front: %f"), side , FVector::DotProduct(GetActorForwardVector(), toEnemy)));
+
+	//speed multiplyer
+	float speedMultiplyer = FMath::Atan(speed)*speedDamageMultiplyerMaximum;
+	// 50 is approximate value i figured out by testing. if true car rammed somehwere from the front/back
+	if (FMath::Abs(side)<50.0f)
+	{
+		if (front)
+		{
+			DamageModule(FName(TEXT("Engine")), speedMultiplyer * ramMultiplyer*ramBaseDamageEngine);
+		}else
+		{
+			DamageModule(FName(TEXT("Electrician")), speedMultiplyer * ramMultiplyer * ramBaseDamageElectrician);
+		}
+	}else
+	{
+		if (side < 0)
+		{
+			DamageModule(FName(TEXT("partDoor0")), speedMultiplyer * ramMultiplyer * ramBaseDamageDoor);
+		}else
+		{
+			DamageModule(FName(TEXT("partDoor1")), speedMultiplyer * ramMultiplyer * ramBaseDamageDoor);
+
+		}
+	}
+}
+
+void AGPlayerCar::OnWallRammed_Implementation(UPrimitiveComponent* car, float speed)
+{
+	if (!car)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Black, FString::Printf(TEXT("CAR IS NONE")));
+		return;
+	}
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (speed <= ramMinSpeed)
+	{
+		return;
+	}
+	if (car != GetMesh())
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Black, FString::Printf(TEXT("CAR NOT THIS ONE")));
+		return;
+	}
+	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Cyan, FString::Printf(TEXT("ramming wall")));
+
+	//speed multiplyer
+	float speedMultiplyer = FMath::Atan(speed) * speedDamageMultiplyerMaximum;
+	// 50 is approximate value i figured out by testing. if true car rammed somehwere from the front/back
+	DamageModule(FName(TEXT("Engine")), speedMultiplyer * wallRamBaseDamageEngine);
+	DamageModule(FName(TEXT("Steering_Wheel")), speedMultiplyer * wallRamBaseDamageSteering);
+	DamageModule(FName(TEXT("Electrician")), speedMultiplyer * ramBaseDamageElectrician);
+	DamageModule(FName(TEXT("partDoor0")), speedMultiplyer * wallRamBaseDamageDoor);
+	DamageModule(FName(TEXT("partDoor1")), speedMultiplyer * wallRamBaseDamageDoor);
 }

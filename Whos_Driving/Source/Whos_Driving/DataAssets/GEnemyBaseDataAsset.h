@@ -34,5 +34,11 @@ public:
 	// With the weight low it slides instead. A wrecked car gets its weight back and tumbles. 0: the body stays as it is.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0", Units = "cm"))
 	float CenterOfMassDrop = 52.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float ramMinSpeed = 500.0f;
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float ramBaseDamage = 50.0f;
 
+	UPROPERTY(EditAnywhere, Category = "Damage|Ram")
+	float speedDamageMultiplyerMaximum = 2.0f;
 };

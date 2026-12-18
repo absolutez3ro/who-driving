@@ -426,22 +426,6 @@ namespace
 			return false;
 		}
 
-		if ((bSpawnWave || busCount > 0) && previousTime < probeSpawnDelay && time >= probeSpawnDelay)
-		{
-			if (TActorIterator<AGEnemySpawner> spawnerIterator(liveWorld); spawnerIterator)
-			{
-				if (bSpawnWave)
-				{
-					spawnerIterator->SpawnWave(0);
-				}
-
-				if (busCount > 0)
-				{
-					spawnerIterator->SpawnBuses(busCount);
-				}
-			}
-		}
-
 		const FVector location = player->GetActorLocation();
 		const FVector forward = player->GetActorForwardVector().GetSafeNormal2D();
 		const float speed = static_cast<float>(player->GetVelocity().Size2D());
