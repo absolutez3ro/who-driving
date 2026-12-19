@@ -171,9 +171,9 @@ public:
 	UFUNCTION()
 	void HandleTutorialStarted();
 	UFUNCTION()
-	void HandleSecondTutorialStep();
+	void HandleTutorialSeatStep();
 	UFUNCTION()
-	void HandleThirdTutorialStep();
+	void HandleTutorialKillStep();
 	UFUNCTION()
 	void HandleFinishTutorialStep();
 	UFUNCTION(BlueprintCallable)

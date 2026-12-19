@@ -1169,7 +1169,7 @@ void AGPlayerController::HandleTutorialStarted()
 	bForceFireInputDisable = true;
 }
 
-void AGPlayerController::HandleSecondTutorialStep()
+void AGPlayerController::HandleTutorialSeatStep()
 {
 	ULocalPlayer* localPlayer = GetLocalPlayer();
 	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -1180,7 +1180,7 @@ void AGPlayerController::HandleSecondTutorialStep()
 	bForceVehicleInputDisable = true;
 }
 
-void AGPlayerController::HandleThirdTutorialStep()
+void AGPlayerController::HandleTutorialKillStep()
 {
 	bForceFireInputDisable = false;
 }

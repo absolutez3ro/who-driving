@@ -151,7 +151,7 @@ public:
 	FOnCollarDisable OnCollarDisable;
 
 	UFUNCTION()
-	void HandleSecondTutorialStep();
+	void HandleTutorialSeatStep();
 public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Vehicle|Damage")
 	float currentCarHealth = 0;
