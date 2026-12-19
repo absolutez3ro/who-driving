@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TimerManager.h"
 #include "GTutorialManager.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStarted);
@@ -42,6 +43,7 @@ protected:
 	void StartFirstStep();
 	void StartNewMonologue();
 	void SubscribeOnDelegates();
+	void OnMonologueFinished();
 
 protected:
 	UPROPERTY(EditAnywhere, Instanced, Category = "Tutorial")
@@ -49,5 +51,10 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UGTutorialStep> currentStep;
 	int32 currentStepIndex = 0;
+	FTimerHandle monologueTimerHandle;
+
+	bool bMonologuePlaying = false;
+	bool bNextStepRequiered = false;
+
 private:
 };

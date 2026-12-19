@@ -12,6 +12,7 @@
 #include "GGIWhosDriving.h"
 #include "GSaveFileManager.h"
 #include "GTutorialStep.h"
+#include "GMonologueDataAsset.h"
 
 // Sets default values
 AGTutorialManager::AGTutorialManager()
@@ -29,6 +30,12 @@ void AGTutorialManager::StartFirstStep()
 {
 	SubscribeOnDelegates();
 	OnTutorialStarted.Broadcast();
+	if (!tutorialSteps.IsValidIndex(currentStepIndex))
+	{
+		OnTutorialEnd.Broadcast();
+		return;
+	}
+
 	if (UGTutorialStep* step = tutorialSteps[currentStepIndex])
 	{
 		currentStep = step;
@@ -39,6 +46,7 @@ void AGTutorialManager::StartFirstStep()
 
 void AGTutorialManager::StartNewMonologue()
 {
+	bMonologuePlaying = false;
 	if (!currentStep->monologue)
 	{
 		return;
@@ -46,6 +54,25 @@ void AGTutorialManager::StartNewMonologue()
 
 	if (UGMonologueSubsystem* monologueManager = GetGameInstance()->GetSubsystem<UGMonologueSubsystem>())
 	{
+		float totalDuration = 0.0f;
+		for (const auto& message : currentStep->monologue->Messages)
+		{
+			totalDuration += message.DisplayDurationSeconds;
+		}
+		
+		if (totalDuration > 0.0f)
+		{
+			bMonologuePlaying = true;
+			GetWorldTimerManager().SetTimer(monologueTimerHandle, [this]()
+				{
+					bMonologuePlaying = false;
+					if (bNextStepRequiered)
+					{
+						bNextStepRequiered = false;
+						NextStep();
+					}
+				}, totalDuration, false);
+		}
 		monologueManager->StartMonologue(currentStep->monologue);
 	}
 }
@@ -60,6 +87,12 @@ void AGTutorialManager::SubscribeOnDelegates()
 
 void AGTutorialManager::NextStep()
 {
+	if (bMonologuePlaying)
+	{
+		bNextStepRequiered = true;
+		return;
+	}
+
 	if (currentStep)
 	{
 		currentStep->EndStep();

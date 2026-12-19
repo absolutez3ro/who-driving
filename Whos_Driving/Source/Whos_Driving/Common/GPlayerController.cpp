@@ -1196,6 +1196,24 @@ void AGPlayerController::HandleFinishTutorialStep()
 	}
 }
 
+void AGPlayerController::HandleTutorialRepairTextStep()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		DisableGameplayInput(subsystem);
+	}
+}
+
+void AGPlayerController::HandleTutorialRepairStep()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		EnableGameplayInput(subsystem);
+	}
+}
+
 AWhos_DrivingCharacter* AGPlayerController::GetChar()
 {
 	AWhos_DrivingCharacter* character = seatedVehicle ? driverCharacter.Get() : Cast<AWhos_DrivingCharacter>(GetPawn());

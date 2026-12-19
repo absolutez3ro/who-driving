@@ -6,6 +6,7 @@
 #include "Tutorial/GTutorialStep.h"
 #include "GTutorialRepairStep.generated.h"
 
+DECLARE_MULTICAST_DELEGATE(FOnRepairStep);
 /**
  * 
  */
@@ -16,7 +17,7 @@ class WHOS_DRIVING_API UGTutorialRepairStep : public UGTutorialStep
 public:
 	void StartStep(AGTutorialManager* manager) override;
 	void EndStep() override;
-
+	FOnRepairStep OnRepairStep;
 private:
 	UFUNCTION()
 	void OnSkillcheckSuccess();

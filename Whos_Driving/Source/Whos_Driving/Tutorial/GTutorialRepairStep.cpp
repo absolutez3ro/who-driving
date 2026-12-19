@@ -12,7 +12,9 @@ void UGTutorialRepairStep::StartStep(AGTutorialManager* manager)
 	if (AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 	{
 		pc->OnSkillCheckSuccess.AddDynamic(this, &UGTutorialRepairStep::OnSkillcheckSuccess);
+		OnRepairStep.AddUObject(pc, &AGPlayerController::HandleTutorialRepairStep);
 	}
+	OnRepairStep.Broadcast();
 }
 
 void UGTutorialRepairStep::EndStep()
@@ -21,6 +23,7 @@ void UGTutorialRepairStep::EndStep()
 	{
 		pc->OnSkillCheckSuccess.RemoveAll(this);
 	}
+	OnRepairStep.Clear();
 	Super::EndStep();
 }
 

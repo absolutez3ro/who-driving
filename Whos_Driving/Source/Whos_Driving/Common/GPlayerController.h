@@ -178,6 +178,8 @@ public:
 	void HandleTutorialKillStep();
 	UFUNCTION()
 	void HandleFinishTutorialStep();
+	void HandleTutorialRepairTextStep();
+	void HandleTutorialRepairStep();
 	UFUNCTION(BlueprintCallable)
 	UGVehicleCombatComponent* GetOwnedCombat() const;
 protected:
