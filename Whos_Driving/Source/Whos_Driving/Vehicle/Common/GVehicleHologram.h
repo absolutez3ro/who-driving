@@ -78,6 +78,9 @@ protected:
 
 	TQueue<FQueuedSound> soundQueue;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Hologram")
+	TMap<FName, FModuleSounds> soundMap;
+
 	// Body silhouette. It is never damaged and glows dimmer than the module meshes.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hologram")
 	TObjectPtr<UStaticMeshComponent> bodyMesh;

@@ -164,8 +164,6 @@ void AGVehicleHologram::AddSoundInQueue(const FName& moduleId, const EGModuleSta
 	{
 		return;
 	}
-
-	static TMap<FName, FModuleSounds> runtimeSoundMap;
 	static bool bInitialized = false;
 
 	if (!bInitialized)
@@ -175,62 +173,44 @@ void AGVehicleHologram::AddSoundInQueue(const FName& moduleId, const EGModuleSta
 		FModuleSounds* sounds = nullptr;
 
 		// --- Steering Wheel ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_SteeringDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Steering_Wheel")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_SteeringDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Steering_Wheel")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Steering_Wheel")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Steering_Wheel")); sounds->DestroyedSound = soundCue; }
 
 		// --- Electrician ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_ElectricianDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Electrician")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_ElectricianDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Electrician")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Electrician")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Electrician")); sounds->DestroyedSound = soundCue; }
 
 		// --- Engine ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_EngineDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Engine")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_EngineDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Engine")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Engine")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Engine")); sounds->DestroyedSound = soundCue; }
 
 		// --- Front Left Wheel (Wheel_0) ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_FrontLeftWheelDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_0")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_FrontLeftWheelDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_0")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_0")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_0")); sounds->DestroyedSound = soundCue; }
 
 		// --- Front Right Wheel (Wheel_1) ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_FrontRightWheelDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_1")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_FrontRightWheelDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_1")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_1")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_1")); sounds->DestroyedSound = soundCue; }
 
 		// --- Rear Left Wheel (Wheel_2) ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_RearLeftWheelDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_2")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_RearLeftWheelDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_2")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_2")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_2")); sounds->DestroyedSound = soundCue; }
 
 		// --- Rear Right Wheel (Wheel_3) ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_RearRightWheelDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_3")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_RearRightWheelDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("Wheel_3")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_3")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("Wheel_3")); sounds->DestroyedSound = soundCue; }
 
 		// --- Left Door (partDoor0) ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_LeftDoorDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("partDoor0")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_LeftDoorDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("partDoor0")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("partDoor0")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("partDoor0")); sounds->DestroyedSound = soundCue; }
 
 		// --- Right Door (partDoor1) ---
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_RightDoorDamaged"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("partDoor1")); sounds->DamageSound = soundCue; }
-		soundCue = LoadObject<USoundCue>(nullptr, TEXT("/Game/Audio/sounds/Hologram/SC_RightDoorDestroyed"));
-		if (soundCue) { sounds = &runtimeSoundMap.FindOrAdd(TEXT("partDoor1")); sounds->DestroyedSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("partDoor1")); sounds->DamageSound = soundCue; }
+		if (soundCue) { sounds = &soundMap.FindOrAdd(TEXT("partDoor1")); sounds->DestroyedSound = soundCue; }
 	}
 
 
-	const FModuleSounds* moduleSounds = runtimeSoundMap.Find(moduleId);
+	const FModuleSounds* moduleSounds = soundMap.Find(moduleId);
 	if (!moduleSounds)
 	{
 		return;

@@ -1072,6 +1072,13 @@ void AGPlayerController::ShowPauseMenu()
 	{
 		FInputModeGameOnly InputMode;
 		bShowMouseCursor = false;
+		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			if (mouseLookMappingContext)
+			{
+				subsystem->AddMappingContext(mouseLookMappingContext, 1);
+			}
+		}
 		/*
 		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
 		{
@@ -1079,10 +1086,7 @@ void AGPlayerController::ShowPauseMenu()
 			{
 				subsystem->AddMappingContext(vehicleMappingContext, 0);
 			}
-			if (mouseLookMappingContext)
-			{
-				subsystem->AddMappingContext(mouseLookMappingContext, 1);
-			}
+			
 			if (gameplayMappingContext) {
 				subsystem->AddMappingContext(gameplayMappingContext, 2);
 			}
