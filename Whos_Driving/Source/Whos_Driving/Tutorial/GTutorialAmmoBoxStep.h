@@ -17,6 +17,5 @@ public:
 	void StartStep(AGTutorialManager* manager) override;
 	void EndStep() override;
 private:
-	UFUNCTION()
 	void HandleAmmoBox();
 };
