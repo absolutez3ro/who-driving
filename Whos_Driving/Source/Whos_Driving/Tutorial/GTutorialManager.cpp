@@ -19,30 +19,6 @@ AGTutorialManager::AGTutorialManager()
 	PrimaryActorTick.bCanEverTick = false;
 }
 
-void AGTutorialManager::HandleRepairButton()
-{
-	//if (currentStep == ETutorialStep::ShopRepair)
-	//{
-	//	NextStep();
-	//}
-}
-
-void AGTutorialManager::HandleUpgradeButton()
-{
-	//if (currentStep == ETutorialStep::ShopUpgrades)
-	//{
-	//	NextStep();
-	//}
-}
-
-void AGTutorialManager::HandleFinishButton()
-{
-	//if (currentStep == ETutorialStep::ClickFinish)
-	//{
-	//	NextStep();
-	//}
-}
-
 void AGTutorialManager::BeginPlay()
 {
 	Super::BeginPlay();
@@ -74,50 +50,6 @@ void AGTutorialManager::StartNewMonologue()
 	}
 }
 
-//void AGTutorialManager::StartNewStep(ETutorialStep newStep)
-//{
-	//switch (newStep)
-	//{
-	//	case ETutorialStep::ChangeSeating:
-	//	{
-	//		OnStep2.Broadcast();
-	//		break;
-	//	}
-	//	case ETutorialStep::EnemyKill:
-	//	{
-	//		SpawnTutorialEnemy();
-	//		GetWorldTimerManager().SetTimer(enemyTimer, [this]()
-	//			{
-	//				OnStep3.Broadcast();
-	//			}, tutorialShotsInterval, false);
-	//		break;
-	//	}
-	//	case ETutorialStep::DoorRepair:
-	//	{
-	//		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Green, TEXT("DOOR REPAIR STEP"));
-	//		break;
-	//	}
-	//	case ETutorialStep::Finish:
-	//	{
-	//		OnFinishStep.Broadcast();
-	//	}
-	//	case ETutorialStep::End:
-	//	{
-	//		if (UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance()))
-	//		{
-	//			if (UGSaveFileManager* SaveManager = GI->GetSaveManager())
-	//			{
-	//				SaveManager->MarkTutorialCompleted();
-	//			}
-	//		}
-	//		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("TUTORIAL END"));
-	//		OnTutorialEnd.Broadcast();
-	//	}
-	//	default:
-	//		break;
-	//}
-// }
-
 void AGTutorialManager::SubscribeOnDelegates()
 {
 	if (AGPlayerController* pc = Cast<AGPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
@@ -135,7 +67,7 @@ void AGTutorialManager::NextStep()
 	}
 
 	currentStepIndex++;
-	if (!tutorialSteps.IsValidIndex(currentStepIndex))
+	if (!tutorialSteps.IsValidIndex(currentStepIndex) || !tutorialSteps[currentStepIndex])
 	{
 		OnTutorialEnd.Broadcast();
 		return;

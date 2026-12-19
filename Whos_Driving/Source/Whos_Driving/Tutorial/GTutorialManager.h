@@ -24,13 +24,6 @@ class WHOS_DRIVING_API AGTutorialManager : public AActor
 public:	
 	AGTutorialManager();
 
-	UFUNCTION(BlueprintCallable)
-	void HandleRepairButton();
-	UFUNCTION(BlueprintCallable)
-	void HandleUpgradeButton();
-	UFUNCTION(BlueprintCallable)
-	void HandleFinishButton();
-
 	UPROPERTY(BlueprintAssignable)
 	FOnTutorialStarted OnTutorialStarted;
 	UPROPERTY(BlueprintAssignable)
