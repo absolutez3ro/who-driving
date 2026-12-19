@@ -1072,6 +1072,7 @@ void AGPlayerController::ShowPauseMenu()
 	{
 		FInputModeGameOnly InputMode;
 		bShowMouseCursor = false;
+		/*
 		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
 		{
 			if (vehicleMappingContext)
@@ -1088,7 +1089,8 @@ void AGPlayerController::ShowPauseMenu()
 			if (skillcheckMappingContext) {
 				subsystem->AddMappingContext(skillcheckMappingContext, 10);
 			}
-		}
+		}*/
+		RefreshVehicleView();
 		SetInputMode(InputMode);
 	}
 	else
@@ -1114,8 +1116,8 @@ void AGPlayerController::ShowPauseMenu()
 		}
 		SetInputMode(InputMode);
 	}
-	OnPauseCalled.Broadcast();
 	pauseToggled = !(pauseToggled);
+	OnPauseCalled.Broadcast();
 }
 
 void AGPlayerController::LeaveRace_Implementation()
