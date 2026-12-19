@@ -52,10 +52,7 @@ void UGTutorialEnemyKillStep::SpawnEnemy()
 	enemy->tutorialDamage = tutorialEnemyDamage;
 	enemy->tutorialShotInterval = tutorialShotsInterval;
 
-	enemy->OnDeath.AddDynamic(
-		this,
-		&UGTutorialEnemyKillStep::OnEnemyKill
-	);
+	enemy->OnDeath.AddDynamic(this, &UGTutorialEnemyKillStep::OnEnemyKill);
 
 	tutorialEnemy = enemy;
 	UGameplayStatics::FinishSpawningActor(enemy, spawnTransform);

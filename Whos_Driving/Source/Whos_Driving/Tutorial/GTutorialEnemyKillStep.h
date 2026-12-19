@@ -39,6 +39,7 @@ protected:
 
 	TObjectPtr<AGNewCommoncar> tutorialEnemy;
 	FTimerHandle enemyTimer;
+
 private:
 	UFUNCTION()
 	void OnEnemyKill(int32 scrapPrice);

@@ -308,6 +308,7 @@ bool UGVehicleCombatComponent::RequestWindow(bool bOutside)
 	}
 	RefreshDriverLock();
 	GetOwner()->ForceNetUpdate();
+	OnWindowToggle.Broadcast();
 	return true;
 }
 

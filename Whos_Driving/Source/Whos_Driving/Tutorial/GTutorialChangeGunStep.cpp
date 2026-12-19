@@ -5,6 +5,8 @@
 #include "GPlayerController.h"
 #include "GVehicleCombatComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "GPlayerCar.h"
+#include "GNewCommoncar.h"
 
 void UGTutorialChangeGunStep::StartStep(AGTutorialManager* manager)
 {
@@ -35,6 +37,5 @@ void UGTutorialChangeGunStep::HandleGunChanged()
 {
 	CompleteStep();
 }
-
 
 

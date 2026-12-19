@@ -16,7 +16,7 @@ class WHOS_DRIVING_API UGTutorialChangeGunStep : public UGTutorialStep
 public:
 	void StartStep(AGTutorialManager* manager) override;
 	void EndStep() override;
+
 private:
-	UFUNCTION()
 	void HandleGunChanged();
 };

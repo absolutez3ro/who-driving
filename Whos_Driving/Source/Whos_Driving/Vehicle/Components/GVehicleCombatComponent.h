@@ -23,6 +23,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRevive);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSeatChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnAimingChanged);
 DECLARE_MULTICAST_DELEGATE(FOnWeaponChanged);
+DECLARE_MULTICAST_DELEGATE(FOnWindowToggle);
 
 USTRUCT(BlueprintType)
 struct FGVehicleWindowState
@@ -176,6 +177,7 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnSeatChanged OnSeatChanged;
 	FOnWeaponChanged OnWeaponChanged;
+	FOnWindowToggle OnWindowToggle;
 
 	UFUNCTION(Client, Reliable)
 	void Client_OnDamaged(float damage);
