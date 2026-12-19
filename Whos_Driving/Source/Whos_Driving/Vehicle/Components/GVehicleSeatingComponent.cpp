@@ -254,15 +254,38 @@ bool UGVehicleSeatingComponent::RequestSeat(AGPlayerController* controller, int3
 	{
 		character->GetCombatComponent()->CancelActions(true);
 	}
-	seatStates[seatIndex].transitionEndTime = GetWorld()->GetTimeSeconds() + FMath::Max(transitionDuration, 0.1f);
+	FGVehicleSeatState& reservation = seatStates[seatIndex];
+	reservation.transitionStartTime = GetWorld()->GetTimeSeconds();
+	reservation.transitionEndTime = reservation.transitionStartTime + FMath::Max(transitionDuration, 0.1f);
 	reservationControllers[seatIndex] = controller;
 	PublishSeatStates();
 	return true;
 }
 
+int32 UGVehicleSeatingComponent::GetTransferTarget(int32 sourceSeat, float serverTime, float& progress) const
+{
+	progress = 0.0f;
+	if (!seatStates.IsValidIndex(sourceSeat) || !seatStates[sourceSeat].playerState)
+	{
+		return INDEX_NONE;
+	}
+	for (int32 index = 0; index < seatStates.Num(); ++index)
+	{
+		const FGVehicleSeatState& target = seatStates[index];
+		if (index != sourceSeat && target.reservedBy == seatStates[sourceSeat].playerState)
+		{
+			const float duration = FMath::Max(target.transitionEndTime - target.transitionStartTime, 0.1f);
+			progress = FMath::Clamp((serverTime - target.transitionStartTime) / duration, 0.0f, 1.0f);
+			return index;
+		}
+	}
+	return INDEX_NONE;
+}
+
 void UGVehicleSeatingComponent::ClearReservation(int32 seatIndex)
 {
 	seatStates[seatIndex].reservedBy = nullptr;
+	seatStates[seatIndex].transitionStartTime = 0.0f;
 	seatStates[seatIndex].transitionEndTime = 0.0f;
 	reservationControllers[seatIndex].Reset();
 }

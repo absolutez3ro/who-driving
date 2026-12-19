@@ -26,6 +26,9 @@ struct FGVehicleSeatState
 	TObjectPtr<APlayerState> reservedBy;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Vehicle|Seats")
+	float transitionStartTime = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vehicle|Seats")
 	float transitionEndTime = 0.0f;
 };
 
@@ -59,6 +62,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Vehicle|Seats")
 	int32 GetCharacterSeat(AWhos_DrivingCharacter* character) const;
+
+	// Read the same replicated reservation on the server, the owner and remote clients.
+	int32 GetTransferTarget(int32 sourceSeat, float serverTime, float& progress) const;
 
 	// The seat-to-module mapping is data: UGVehicleSeatComponent::repairableModuleIds.
 	UFUNCTION(BlueprintPure, Category = "Vehicle|Repair")

@@ -1,6 +1,7 @@
 #include "GVehicleCombatComponent.h"
 #include "GVehicleWeapon.h"
 #include "GVehicleSeatComponent.h"
+#include "G_Robot_Animation.h"
 #include "GVehicleSeatingComponent.h"
 #include "GVehicleMovementComponent.h"
 #include "GVehicleModuleComponent.h"
@@ -658,18 +659,34 @@ void UGVehicleCombatComponent::RefreshPresentation()
 	}
 	FVector offset = FVector::ZeroVector;
 	FVector seatedCameraOffset = FVector::ZeroVector;
+	FVector transferOffset = FVector::ZeroVector;
 	if (AGPlayerCar* vehicle = GetVehicle())
 	{
 		if (UGVehicleSeatComponent* seat = vehicle->GetSeatingComponent()->GetSeatComponent(GetSeatIndex()))
 		{
 			offset = seat->windowOffset;
 			seatedCameraOffset = seat->seatedCameraOffset;
+			if (robotAnimations)
+			{
+				UGVehicleSeatingComponent* seating = vehicle->GetSeatingComponent();
+				float progress = 0.0f;
+				const int32 target = seating->GetTransferTarget(GetSeatIndex(), GetServerTime(), progress);
+				if (UGVehicleSeatComponent* destination = seating->GetSeatComponent(target))
+				{
+					const FVector end = destination->GetComponentTransform().TransformPosition(
+						destination->characterOffset.GetLocation());
+					const FVector travel = character->GetActorTransform().InverseTransformPosition(end);
+					transferOffset = (travel + destination->seatedCameraOffset - seatedCameraOffset)
+						* FMath::SmoothStep(0.0f, 1.0f, progress);
+				}
+				offset += robotAnimations->windowCameraAdjustment;
+			}
 			offset.Y *= (GetSeatIndex() == 0 || GetSeatIndex() == 2) ? -1.0f : 1.0f;
 		}
 	}
 	const bool bSeated = GetSeatIndex() != INDEX_NONE;
 	const FVector seatedCameraLocation = initialCameraLocation + seatedCameraOffset;
-	character->GetCameraRoot()->SetRelativeLocation(seatedCameraLocation + offset * GetWindowAlpha());
+	character->GetCameraRoot()->SetRelativeLocation(seatedCameraLocation + transferOffset + offset * GetWindowAlpha());
 	if (!IsLocallyOwned() && bSeated)
 	{
 		const FRotator rotation =

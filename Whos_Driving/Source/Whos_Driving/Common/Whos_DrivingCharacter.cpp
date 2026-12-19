@@ -75,6 +75,17 @@ void AWhos_DrivingCharacter::PreInitializeComponents()
 {
 	Super::PreInitializeComponents();
 
+	// Hit detection must follow the visible chest and head when the waist extends.
+	if (combatComponent->robotAnimations)
+	{
+		USkeletalMeshComponent* body = GetWeaponAttachMesh(false, TEXT("waist_tip"));
+		if (body != GetMesh())
+		{
+			combatBody->AttachToComponent(body, FAttachmentTransformRules::KeepRelativeTransform, TEXT("spine_03"));
+			combatHead->AttachToComponent(body, FAttachmentTransformRules::KeepRelativeTransform, TEXT("head"));
+		}
+	}
+
 	// Fold any Blueprint camera offset into the pivot so pitch and yaw cannot move the eye.
 	const FVector cameraOffset = firstPersonCameraComponent->GetRelativeLocation();
 	cameraRoot->SetRelativeLocation(cameraRoot->GetRelativeTransform().TransformPosition(cameraOffset));

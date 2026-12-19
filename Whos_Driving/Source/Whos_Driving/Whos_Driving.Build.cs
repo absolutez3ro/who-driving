@@ -21,6 +21,7 @@ public class Whos_Driving : ModuleRules
             "GameplayTasks",
             "Slate",
 			"AnimGraphRuntime",
+			"AnimationCore",
 			"OnlineSubsystem",
 			"OnlineSubsystemUtils"
         });

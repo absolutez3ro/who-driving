@@ -13,6 +13,7 @@ class AGVehicleWeapon;
 class UAnimInstance;
 class UGVehicleDoorModule;
 class UGPlayersDataAsset;
+class UGRobotAnimationSet;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnWeaponAmmoChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthUpdate, float, health, float, maxHealth);
@@ -183,6 +184,9 @@ public:
 	TArray<TObjectPtr<UGWeaponDefinition>> loadout;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Health")
 	float maxHealth = 100.0f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Animation")
+	TObjectPtr<UGRobotAnimationSet> robotAnimations;
+
 	// Moves the first-person mesh while seated, in character space with a level camera. The camera sits well in
 	// front of the seated body's shoulders, and this keeps the hand targets within the visible arms' reach.
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Animation")

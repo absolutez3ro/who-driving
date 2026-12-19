@@ -1,0 +1,118 @@
+"""Run with UnrealEditor-Cmd -run=pythonscript on a temporary editor world."""
+
+import math
+import unreal as ue
+
+
+def Spawn(actors, path, location):
+    blueprint = ue.load_asset(path)
+    return actors.spawn_actor_from_class(blueprint.generated_class(), location, ue.Rotator(), True)
+
+
+def Evaluate(character, mesh):
+    # Changing component properties in the editor can reconstruct Blueprint children.
+    components = character.get_components_by_class(ue.SkeletalMeshComponent)
+    body = next(part for part in components if part.skeletal_mesh_asset == mesh)
+    animationClass = ue.GRobotAnimInstance.static_class()
+    assert body.get_editor_property("anim_class") == animationClass
+    body.set_anim_instance_class(None)
+    body.set_anim_instance_class(animationClass)
+    assert body.get_anim_instance()
+    return body
+
+
+def Position(body, bone, space=ue.RelativeTransformSpace.RTS_COMPONENT):
+    point = body.get_socket_transform(bone, space).translation
+    return (point.x, point.y, point.z)
+
+
+def SetWindow(combat, alpha):
+    state = ue.GVehicleWindowState()
+    state.set_editor_property("outside", alpha > 0)
+    state.set_editor_property("start_alpha", alpha)
+    state.set_editor_property("start_time", combat.get_server_time())
+    combat.set_editor_property("window_state", state)
+
+
+def CheckWindow(character, mesh, combat, index):
+    SetWindow(combat, 0.0)
+    body = Evaluate(character, mesh)
+    rest = Position(body, "pelvis", ue.RelativeTransformSpace.RTS_WORLD)
+    assert abs(Position(body, "head")[0]) < 5
+    SetWindow(combat, 0.5)
+    midway = Position(Evaluate(character, mesh), "head")
+    assert 10 < abs(midway[0]) < 80
+    SetWindow(combat, 1.0)
+    body = Evaluate(character, mesh)
+    side = 1 if index % 2 == 0 else -1
+    assert Position(body, "head")[0] * side > 80
+    tip = Position(body, "waist_tip")
+    wrist = Position(body, "hand_r")
+    # Keep world aim fixed and turn the test actor to vary the relative heading.
+    for yaw in range(45, 361, 45):
+        character.set_actor_relative_rotation(ue.Rotator(yaw=yaw), False, True)
+        body = Evaluate(character, mesh)
+        assert math.dist(tip, Position(body, "waist_tip")) < 0.05
+        travel = math.dist(wrist, Position(body, "hand_r"))
+        if yaw == 180:
+            assert travel > 20, travel
+        if yaw == 360:
+            assert travel < 0.1, travel
+    character.set_actor_relative_rotation(ue.Rotator(), False, True)
+    SetWindow(combat, 0.0)
+    return rest
+
+
+def CheckCabin(car, character):
+    mesh = ue.load_asset("/Game/Assets/Characters/Robot/Meshes/SKM_Robot")
+    seating = car.get_component_by_class(ue.GVehicleSeatingComponent)
+    combat = character.get_component_by_class(ue.GVehicleCombatComponent)
+    player = ue.get_default_object(ue.PlayerState)
+    snap = ue.AttachmentRule.SNAP_TO_TARGET
+    seats = {}
+    arrivals = {}
+    for source in range(4):
+        seat = seating.get_seat_component(source)
+        character.attach_to_component(seat, "None", snap, snap, ue.AttachmentRule.KEEP_WORLD, False)
+        character.set_actor_relative_transform(seat.get_editor_property("character_offset"), False, True)
+        states = [ue.GVehicleSeatState() for _ in range(4)]
+        states[source].set_editor_property("occupant", character)
+        states[source].set_editor_property("player_state", player)
+        seating.set_editor_property("seat_states", states)
+        assert combat.get_seat_index() == source
+        seats[source] = CheckWindow(character, mesh, combat, source)
+        now = combat.get_server_time()
+        for target in range(4):
+            if target == source:
+                continue
+            points = []
+            for progress in (0.5, 1.0):
+                state = states[target]
+                state.set_editor_property("reserved_by", player)
+                state.set_editor_property("transition_start_time", now - progress)
+                state.set_editor_property("transition_end_time", now + 1.0 - progress)
+                seating.set_editor_property("seat_states", states)
+                body = Evaluate(character, mesh)
+                points.append(Position(body, "pelvis", ue.RelativeTransformSpace.RTS_WORLD))
+            assert math.dist(points[0], seats[source]) > 10
+            assert math.dist(points[0], points[1]) > 10
+            arrivals[source, target] = points[1]
+            states[target] = ue.GVehicleSeatState()
+    errors = [math.dist(point, seats[target]) for (_, target), point in arrivals.items()]
+    ue.log(f"RESULT {len(errors)} transfers, 4 windows, maximum arrival error {max(errors):.3f} cm")
+    assert len(errors) == 12 and max(errors) < 1.0
+
+
+def Run():
+    actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    car = Spawn(actors, "/Game/Blueprints/Vehicle/BP_GPlayerCar", ue.Vector(0, 0, 1000))
+    character = Spawn(actors, "/Game/Blueprints/PlayerCharacter/BP_GFirstPersonCharacter", ue.Vector(400, 0, 1000))
+    try:
+        CheckCabin(car, character)
+    finally:
+        actors.destroy_actor(character)
+        actors.destroy_actor(car)
+
+
+if __name__ == "__main__":
+    Run()
