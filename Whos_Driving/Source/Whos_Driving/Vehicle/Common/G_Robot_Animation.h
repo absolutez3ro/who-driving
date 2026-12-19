@@ -7,6 +7,7 @@
 #include "G_Robot_Animation.generated.h"
 
 class UAnimSequence;
+class USkeletalMesh;
 
 USTRUCT(BlueprintType)
 struct WHOS_DRIVING_API FGRobotSeatClips
@@ -31,12 +32,24 @@ class WHOS_DRIVING_API UGRobotAnimationSet : public UDataAsset
 	GENERATED_BODY()
 
 public:
+	UGRobotAnimationSet();
+
+	// A complete body without the head and neck. It must share the world skeleton.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person")
+	TObjectPtr<USkeletalMesh> firstPersonBody;
+
+	// Centimetres from the head pivot, relative to the horizontal look direction.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person")
+	FVector eyeOffset = FVector(8.0f, 0.0f, 4.6f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person", meta = (ClampMin = "0"))
+	float chestClearance = 32.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person", meta = (ClampMin = "0", ClampMax = "1"))
+	float transferLookWeight = 0.65f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TMap<EGVehicleSeat, FGRobotSeatClips> seats;
-
-	// Additional camera travel in character space. The lateral component is mirrored by seat side.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
-	FVector windowCameraAdjustment = FVector::ZeroVector;
 
 	const FGRobotSeatClips* FindSeat(int32 seatIndex) const;
 	UAnimSequence* FindClip(int32 sourceSeat, int32 targetSeat) const;

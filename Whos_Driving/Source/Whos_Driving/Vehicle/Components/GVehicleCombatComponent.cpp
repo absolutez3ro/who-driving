@@ -13,6 +13,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -125,6 +126,7 @@ void UGVehicleCombatComponent::InitializeComponent()
 	initialCameraLocation = GetCharacter()->GetCameraRoot()->GetRelativeLocation();
 	initialFirstPersonLocation = GetCharacter()->GetFirstPersonMesh()->GetRelativeLocation();
 	initialCameraFov = GetCharacter()->GetFirstPersonCameraComponent()->FieldOfView;
+	ConfigureRobotView();
 }
 
 void UGVehicleCombatComponent::BeginPlay()
@@ -203,6 +205,7 @@ int32 UGVehicleCombatComponent::FindDriverCabinWeaponIndex() const
 
 void UGVehicleCombatComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
+	ReleaseRobotView();
 	if (GetWorld())
 	{
 		GetWorld()->GetTimerManager().ClearTimer(fireTimer);
@@ -650,6 +653,106 @@ void UGVehicleCombatComponent::RefreshDriverLock()
 	}
 }
 
+void UGVehicleCombatComponent::ReleaseRobotView()
+{
+	if (robotBody.IsValid() && poseFinalized.IsValid())
+	{
+		robotBody->UnregisterOnBoneTransformsFinalizedDelegate(poseFinalized);
+	}
+	poseFinalized.Reset();
+	robotBody.Reset();
+	ownerBody.Reset();
+}
+
+bool UGVehicleCombatComponent::ConfigureRobotView()
+{
+	AWhos_DrivingCharacter* character = GetCharacter();
+	if (!character || !robotAnimations || !robotAnimations->firstPersonBody)
+	{
+		return false;
+	}
+	USkeletalMeshComponent* body = character->GetWeaponAttachMesh(false, TEXT("waist_tip"));
+	USkeletalMeshComponent* view = character->GetWeaponAttachMesh(true, TEXT("hand_r"));
+	if (body == character->GetMesh() || view == character->GetFirstPersonMesh() ||
+		!body->GetSkeletalMeshAsset() || !body->DoesSocketExist(TEXT("head")) ||
+		body->GetSkeletalMeshAsset()->GetSkeleton() != robotAnimations->firstPersonBody->GetSkeleton())
+	{
+		return false;
+	}
+
+	ReleaseRobotView();
+	robotBody = body;
+	ownerBody = view;
+	body->SetOwnerNoSee(true);
+	body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	body->bUseAttachParentBound = false;
+
+	// Use the same pose and projection for the body, the weapon sockets and the player's hands.
+	character->GetFirstPersonMesh()->SetRelativeTransform(FTransform::Identity);
+	view->SetLeaderPoseComponent(nullptr);
+	view->SetAnimInstanceClass(nullptr);
+	view->SetSkeletalMeshAsset(robotAnimations->firstPersonBody);
+	view->SetRelativeTransform(FTransform::Identity);
+	view->SetLeaderPoseComponent(body, true);
+	view->SetOnlyOwnerSee(true);
+	view->SetOwnerNoSee(false);
+	view->SetRenderInMainPass(true);
+	view->SetCastShadow(false);
+	view->bUseAttachParentBound = false;
+	view->SetBoundsScale(2.5f);
+	view->SetHiddenInGame(false);
+	view->SetVisibility(health > 0.0f);
+	UCameraComponent* camera = character->GetFirstPersonCameraComponent();
+	camera->bEnableFirstPersonFieldOfView = false;
+	camera->bEnableFirstPersonScale = false;
+	camera->SetRelativeLocation(FVector::ZeroVector);
+
+	// Follow the final pose, including transfer correction and turret yaw, on clients and server.
+	poseFinalized = body->RegisterOnBoneTransformsFinalizedDelegate(
+		FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &UGVehicleCombatComponent::UpdateRobotView));
+	UpdateRobotView();
+	return true;
+}
+
+void UGVehicleCombatComponent::UpdateRobotView()
+{
+	AWhos_DrivingCharacter* character = GetCharacter();
+	USkeletalMeshComponent* body = robotBody.Get();
+	if (!character || !body || !robotAnimations || !body->IsRegistered())
+	{
+		return;
+	}
+	const FVector head = body->GetSocketTransform(TEXT("head"), RTS_Actor).GetLocation();
+	const FVector chest = body->GetSocketTransform(TEXT("spine_03"), RTS_Actor).GetLocation();
+	const FVector eyeMarker = body->GetSocketTransform(TEXT("fp_camera"), RTS_Actor).GetLocation();
+	USceneComponent* pivot = character->GetCameraRoot();
+	const FRotator heading(0.0f, pivot->GetRelativeRotation().Yaw, 0.0f);
+	FVector eye = head + heading.RotateVector(robotAnimations->eyeOffset);
+	FRotator look = FRotator::ZeroRotator;
+	if (AGPlayerCar* vehicle = GetVehicle())
+	{
+		float progress = 0.0f;
+		const int32 target = vehicle->GetSeatingComponent()->GetTransferTarget(GetSeatIndex(), GetServerTime(), progress);
+		if (target != INDEX_NONE)
+		{
+			const float blend = FMath::Sin(PI * progress);
+			const FVector facing = eyeMarker - head;
+			eye.X += (eyeMarker.X - eye.X) * blend;
+			eye.Y += (eyeMarker.Y - eye.Y) * blend;
+			// Limit the animation's contribution so a backwards reach cannot flip the horizon.
+			const float weight = robotAnimations->transferLookWeight * blend;
+			look.Yaw = FMath::Clamp(facing.Y * 7.0, -65.0, 65.0) * weight;
+			look.Pitch = FMath::Clamp((facing.Z - 5.0) * 1.3 - 20.0, -36.0, 0.0) * weight;
+		}
+	}
+	// When the robot lies across the seats, its head is already clear of the breastplate.
+	const double aboveChest = 1.0 - FMath::SmoothStep(24.0, 39.0, FVector::Dist2D(eye, chest));
+	const double lift = FMath::Clamp(chest.Z + robotAnimations->chestClearance - eye.Z, 0.0, 8.0);
+	eye.Z += aboveChest * lift;
+	pivot->SetRelativeLocation(eye);
+	character->GetFirstPersonCameraComponent()->SetRelativeRotation(look);
+}
+
 void UGVehicleCombatComponent::RefreshPresentation()
 {
 	AWhos_DrivingCharacter* character = GetCharacter();
@@ -657,43 +760,35 @@ void UGVehicleCombatComponent::RefreshPresentation()
 	{
 		return;
 	}
-	FVector offset = FVector::ZeroVector;
-	FVector seatedCameraOffset = FVector::ZeroVector;
-	FVector transferOffset = FVector::ZeroVector;
-	if (AGPlayerCar* vehicle = GetVehicle())
+	const int32 seatIndex = GetSeatIndex();
+	const bool bSeated = seatIndex != INDEX_NONE;
+	if (robotBody.IsValid() && ownerBody.IsValid())
 	{
-		if (UGVehicleSeatComponent* seat = vehicle->GetSeatingComponent()->GetSeatComponent(GetSeatIndex()))
-		{
-			offset = seat->windowOffset;
-			seatedCameraOffset = seat->seatedCameraOffset;
-			if (robotAnimations)
-			{
-				UGVehicleSeatingComponent* seating = vehicle->GetSeatingComponent();
-				float progress = 0.0f;
-				const int32 target = seating->GetTransferTarget(GetSeatIndex(), GetServerTime(), progress);
-				if (UGVehicleSeatComponent* destination = seating->GetSeatComponent(target))
-				{
-					const FVector end = destination->GetComponentTransform().TransformPosition(
-						destination->characterOffset.GetLocation());
-					const FVector travel = character->GetActorTransform().InverseTransformPosition(end);
-					transferOffset = (travel + destination->seatedCameraOffset - seatedCameraOffset)
-						* FMath::SmoothStep(0.0f, 1.0f, progress);
-				}
-				offset += robotAnimations->windowCameraAdjustment;
-			}
-			offset.Y *= (GetSeatIndex() == 0 || GetSeatIndex() == 2) ? -1.0f : 1.0f;
-		}
+		ownerBody->SetVisibility(health > 0.0f);
 	}
-	const bool bSeated = GetSeatIndex() != INDEX_NONE;
-	const FVector seatedCameraLocation = initialCameraLocation + seatedCameraOffset;
-	character->GetCameraRoot()->SetRelativeLocation(seatedCameraLocation + transferOffset + offset * GetWindowAlpha());
+	else
+	{
+		// Preserve the camera and viewmodel path for characters without a full-body rig.
+		FVector seatedLocation = initialCameraLocation;
+		FVector offset = FVector::ZeroVector;
+		if (AGPlayerCar* vehicle = GetVehicle())
+		{
+			if (UGVehicleSeatComponent* seat = vehicle->GetSeatingComponent()->GetSeatComponent(seatIndex))
+			{
+				seatedLocation += seat->seatedCameraOffset;
+				offset = seat->windowOffset;
+				offset.Y *= (seatIndex == 0 || seatIndex == 2) ? -1.0f : 1.0f;
+			}
+		}
+		character->GetCameraRoot()->SetRelativeLocation(seatedLocation + offset * GetWindowAlpha());
+		RefreshFirstPersonMesh(seatedLocation);
+	}
 	if (!IsLocallyOwned() && bSeated)
 	{
 		const FRotator rotation =
 			character->GetActorTransform().InverseTransformVectorNoScale(FVector(aimDirection)).Rotation();
 		character->GetCameraRoot()->SetRelativeRotation(rotation);
 	}
-	RefreshFirstPersonMesh(seatedCameraLocation);
 	character->GetFirstPersonMesh()->SetVisibility(health > 0.0f);
 	UClass* worldAnimClass = bSeated ? seatedAnimClass.Get() : walkingAnimClass.Get();
 	UClass* firstAnimClass =

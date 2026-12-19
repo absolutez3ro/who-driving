@@ -11,6 +11,7 @@ class AGPlayerCar;
 class AGPlayerController;
 class AGVehicleWeapon;
 class UAnimInstance;
+class USkeletalMeshComponent;
 class UGVehicleDoorModule;
 class UGPlayersDataAsset;
 class UGRobotAnimationSet;
@@ -52,6 +53,10 @@ public:
 	UGVehicleCombatComponent();
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& outLifetimeProps) const override;
 	void TickComponent(float deltaSeconds, ELevelTick tickType, FActorComponentTickFunction* tickFunction) override;
+	// Rebind after changing the robot or its animation set at runtime.
+	UFUNCTION(BlueprintCallable, Category = "Combat|Animation")
+	bool ConfigureRobotView();
+
 	bool RequestWindow(bool bOutside);
 	// Resolves a camera-relative side for the explicit left and right Blueprint commands.
 	bool RequestWindowSide(bool bLeftSide, const FVector& viewDirection);
@@ -260,6 +265,11 @@ private:
 	void StopFiring();
 	void TryFire();
 	void RefreshPresentation();
+	void UpdateRobotView();
+	void ReleaseRobotView();
+	TWeakObjectPtr<USkeletalMeshComponent> robotBody;
+	TWeakObjectPtr<USkeletalMeshComponent> ownerBody;
+	FDelegateHandle poseFinalized;
 	void RefreshFirstPersonMesh(const FVector& seatedCameraLocation);
 	void RefreshDriverLock();
 	bool bTriggerHeld = false;

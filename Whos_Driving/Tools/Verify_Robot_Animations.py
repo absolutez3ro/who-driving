@@ -15,9 +15,31 @@ def Evaluate(character, mesh):
     body = next(part for part in components if part.skeletal_mesh_asset == mesh)
     animationClass = ue.GRobotAnimInstance.static_class()
     assert body.get_editor_property("anim_class") == animationClass
+    combat = character.get_component_by_class(ue.GVehicleCombatComponent)
+    view = next(part for part in components if part.get_name().startswith("GothFirstPerson"))
+    if view.get_editor_property("leader_pose_component") != body:
+        assert combat.configure_robot_view()
     body.set_anim_instance_class(None)
     body.set_anim_instance_class(animationClass)
     assert body.get_anim_instance()
+    owner = view
+    assert owner.skeletal_mesh_asset.get_name() == "SKM_RobotFirstPerson"
+    assert owner.get_editor_property("leader_pose_component") == body
+    assert owner.get_editor_property("only_owner_see") and owner.get_editor_property("visible")
+    assert owner.get_editor_property("render_in_main_pass") and not owner.get_editor_property("hidden_in_game")
+    assert body.get_editor_property("owner_no_see")
+    assert owner.skeletal_mesh_asset.skeleton == mesh.skeleton
+    for bone in ("hand_l", "hand_r", "pelvis", "spine_03"):
+        world = ue.RelativeTransformSpace.RTS_WORLD
+        assert math.dist(Position(owner, bone, world), Position(body, bone, world)) < 0.1, bone
+    camera = character.get_component_by_class(ue.CameraComponent)
+    eye = camera.get_world_location()
+    position = (eye.x, eye.y, eye.z)
+    head = Position(body, "head", ue.RelativeTransformSpace.RTS_WORLD)
+    chest = Position(body, "spine_03", ue.RelativeTransformSpace.RTS_WORLD)
+    assert math.dist(position, chest) > 32, (position, chest)
+    assert position[2] > head[2], (position, head)
+    assert math.dist(position, head) < 16, (position, head)
     return body
 
 
@@ -86,17 +108,22 @@ def CheckCabin(car, character):
             if target == source:
                 continue
             points = []
-            for progress in (0.5, 1.0):
+            turns = []
+            for step in range(1, 21):
+                progress = step / 20.0
                 state = states[target]
                 state.set_editor_property("reserved_by", player)
                 state.set_editor_property("transition_start_time", now - progress)
                 state.set_editor_property("transition_end_time", now + 1.0 - progress)
                 seating.set_editor_property("seat_states", states)
                 body = Evaluate(character, mesh)
+                camera = character.get_component_by_class(ue.CameraComponent)
+                turns.append(camera.get_editor_property("relative_rotation").pitch)
                 points.append(Position(body, "pelvis", ue.RelativeTransformSpace.RTS_WORLD))
-            assert math.dist(points[0], seats[source]) > 10
-            assert math.dist(points[0], points[1]) > 10
-            arrivals[source, target] = points[1]
+            assert min(turns) < -4 and abs(turns[-1]) < 0.01, turns
+            assert math.dist(points[9], seats[source]) > 10
+            assert math.dist(points[9], points[-1]) > 10
+            arrivals[source, target] = points[-1]
             states[target] = ue.GVehicleSeatState()
     errors = [math.dist(point, seats[target]) for (_, target), point in arrivals.items()]
     ue.log(f"RESULT {len(errors)} transfers, 4 windows, maximum arrival error {max(errors):.3f} cm")

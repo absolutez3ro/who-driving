@@ -12,6 +12,14 @@
 #include "GVehicleSeatingComponent.h"
 #include "TwoBoneIK.h"
 #include "Whos_DrivingCharacter.h"
+#include "UObject/ConstructorHelpers.h"
+
+UGRobotAnimationSet::UGRobotAnimationSet()
+{
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> body(
+		TEXT("/Game/Assets/Characters/Robot/Meshes/SKM_RobotFirstPerson.SKM_RobotFirstPerson"));
+	firstPersonBody = body.Object;
+}
 
 const FGRobotSeatClips* UGRobotAnimationSet::FindSeat(int32 seatIndex) const
 {
@@ -161,6 +169,19 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 
 	sequence = clip;
 	origin = row->poseOffset;
+	const float window = combat->GetWindowAlpha();
+	const float outside = FMath::SmoothStep(0.91f, 1.0f, window);
+	if (combatPose)
+	{
+		// Ease the hands off the weapon targets while the transfer clip takes over.
+		const float ready = target != INDEX_NONE
+			? 1.0f - FMath::SmoothStep(0.0f, 0.18f, FMath::Min(progress, 1.0f - progress))
+			: 1.0f - FMath::SmoothStep(0.0f, 0.12f, window) + outside;
+		leftArm = {combatPose->leftElbowLocation, combatPose->leftHandLocation, combatPose->leftHandRotation.Quaternion(),
+			ready * combatPose->leftHandIkAlpha};
+		rightArm = {combatPose->rightElbowLocation, combatPose->rightHandLocation, combatPose->rightHandRotation.Quaternion(),
+			ready * combatPose->handIkAlpha};
+	}
 	if (target != INDEX_NONE)
 	{
 		time = clip == row->window ? 0.0f : progress * clip->GetPlayLength();
@@ -198,19 +219,9 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 		return;
 	}
 
-	const float window = combat->GetWindowAlpha();
 	time = window * clip->GetPlayLength();
-	const float outside = FMath::SmoothStep(0.91f, 1.0f, window);
 	const FVector direction = character->GetActorTransform().InverseTransformVectorNoScale(combat->GetAimDirection());
 	aim = direction.Rotation() * outside;
-	if (combatPose)
-	{
-		const float ready = 1.0f - FMath::SmoothStep(0.0f, 0.12f, window) + outside;
-		leftArm = {combatPose->leftElbowLocation, combatPose->leftHandLocation, combatPose->leftHandRotation.Quaternion(),
-			ready * combatPose->leftHandIkAlpha};
-		rightArm = {combatPose->rightElbowLocation, combatPose->rightHandLocation, combatPose->rightHandRotation.Quaternion(),
-			ready * combatPose->handIkAlpha};
-	}
 }
 
 void FGRobotAnimationProxy::ApplyArm(FCSPose<FCompactPose>& pose, const FGRobotArm& target, FName handName) const
