@@ -42,6 +42,7 @@ DECLARE_DYNAMIC_DELEGATE_OneParam(FOnSkillCheck, FName, moduleId);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillCheckSuccess);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGOnPlayerWeaponAmmoChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGOnPlayerHealthChanged, float, health, float, maxHealth);
+DECLARE_MULTICAST_DELEGATE(FOnAmmoResupplied);
 
 UCLASS()
 class WHOS_DRIVING_API AGPlayerController : public APlayerController
@@ -159,6 +160,7 @@ public:
 	// Fires when this player's health changes, including when the controller gets another character.
 	UPROPERTY(BlueprintAssignable, Category = "Combat|UI")
 	FGOnPlayerHealthChanged OnHealthChanged;
+	FOnAmmoResupplied OnAmmoResupplied;
 
 	UFUNCTION(Client, reliable, BlueprintCallable)
 	void LeaveRace();

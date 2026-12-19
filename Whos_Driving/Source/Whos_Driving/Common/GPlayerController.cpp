@@ -614,6 +614,7 @@ void AGPlayerController::ServerRequestAmmoRefill_Implementation(AGPlayerCar* veh
 		vehicleTransform.TransformVectorNoScale(localViewDirection)))
 	{
 		weapon->RefillAmmo();
+		OnAmmoResupplied.Broadcast();
 	}
 }
 
