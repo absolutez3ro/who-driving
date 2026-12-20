@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Sound/SoundBase.h"
 #include "WheeledVehiclePawn.h"
+#include "NiagaraSystem.h"
 #include "GNewCommoncar.generated.h"
 
 /**
@@ -92,6 +93,9 @@ protected:
 	int32 normalEnemyDropMin = 0;
 	int32 normalEnemyDropMax = 0;
 	float currentHp = 1;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Effects")
+	TObjectPtr<UNiagaraSystem> explosionEffect;
 
 private:
 	UFUNCTION()

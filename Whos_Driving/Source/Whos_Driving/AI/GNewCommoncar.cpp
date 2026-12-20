@@ -20,6 +20,7 @@
 #include "PhysicsEngine/BodyInstance.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Vehicle/Collision/GCarContactSubsystem.h"
+#include "NiagaraFunctionLibrary.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogChaseImpact, Log, All);
 
@@ -545,6 +546,10 @@ float AGNewCommoncar::TakeDamage(float damageAmount, FDamageEvent const& damageE
 		{
 			int32 scrapPrice = FMath::RandRange(normalEnemyDropMin, normalEnemyDropMax);
 			OnDeath.Broadcast(scrapPrice);
+			if (explosionEffect)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), explosionEffect, GetActorLocation(), GetActorRotation());
+			}
 			HandleDeath();
 		}
 	}

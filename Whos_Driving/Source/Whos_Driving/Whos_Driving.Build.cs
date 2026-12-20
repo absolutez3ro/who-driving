@@ -22,7 +22,8 @@ public class Whos_Driving : ModuleRules
             "Slate",
 			"AnimGraphRuntime",
 			"OnlineSubsystem",
-			"OnlineSubsystemUtils"
+			"OnlineSubsystemUtils",
+			"Niagara"
         });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "EngineCameras", "AssetRegistry", "Chaos", "PhysicsCore", "SlateCore" });
