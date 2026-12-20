@@ -315,7 +315,7 @@ void UGGIWhosDriving::OnCreateSessionComplete(FName sessionName, bool bWasSucces
 		}
 	}
 
-	// 2. CHECK THE RESULT
+	// 2. \ THE RESULT
 	if (bWasSuccessful)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Session created!"));

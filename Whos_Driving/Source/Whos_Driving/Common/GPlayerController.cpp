@@ -617,6 +617,7 @@ void AGPlayerController::ServerRequestAmmoRefill_Implementation(AGPlayerCar* veh
 		vehicleTransform.TransformVectorNoScale(localViewDirection)))
 	{
 		weapon->RefillAmmo();
+		OnAmmoResupplied.Broadcast();
 	}
 }
 
@@ -1186,7 +1187,7 @@ void AGPlayerController::HandleTutorialStarted()
 	bForceFireInputDisable = true;
 }
 
-void AGPlayerController::HandleSecondTutorialStep()
+void AGPlayerController::HandleTutorialSeatStep()
 {
 	ULocalPlayer* localPlayer = GetLocalPlayer();
 	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -1197,7 +1198,7 @@ void AGPlayerController::HandleSecondTutorialStep()
 	bForceVehicleInputDisable = true;
 }
 
-void AGPlayerController::HandleThirdTutorialStep()
+void AGPlayerController::HandleTutorialKillStep()
 {
 	bForceFireInputDisable = false;
 }
@@ -1209,6 +1210,24 @@ void AGPlayerController::HandleFinishTutorialStep()
 	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
 	{
 		EnableCarInput(subsystem);
+	}
+}
+
+void AGPlayerController::HandleTutorialRepairTextStep()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		DisableGameplayInput(subsystem);
+	}
+}
+
+void AGPlayerController::HandleTutorialRepairStep()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		EnableGameplayInput(subsystem);
 	}
 }
 

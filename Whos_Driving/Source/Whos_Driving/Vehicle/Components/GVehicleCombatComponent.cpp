@@ -308,6 +308,7 @@ bool UGVehicleCombatComponent::RequestWindow(bool bOutside)
 	}
 	RefreshDriverLock();
 	GetOwner()->ForceNetUpdate();
+	OnWindowToggle.Broadcast();
 	return true;
 }
 
@@ -347,6 +348,7 @@ bool UGVehicleCombatComponent::SelectWeapon(int32 weaponIndex)
 	OnRep_Loadout();
 	GetOwner()->ForceNetUpdate();
 	onAimingChanged.Broadcast();
+	OnWeaponChanged.Broadcast();
 	return true;
 }
 
