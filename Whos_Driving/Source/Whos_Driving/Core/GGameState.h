@@ -171,8 +171,8 @@ protected:
 	void StopBeepLoop();
 	void OnBeepTick();
 
-	UPROPERTY(Replicated, BlueprintReadOnly)
-	int32 repairParts = 100;
+	UPROPERTY(Replicated, BlueprintReadOnly, EditDefaultsOnly)
+	int32 repairParts = 0;
 
 	UPROPERTY(Replicated, BlueprintReadOnly)
 	int32 enemyKills = 0;
