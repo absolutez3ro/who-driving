@@ -11,6 +11,7 @@
 #include "Whos_DrivingCharacter.h"
 #include "GVehicleCombatComponent.h"
 #include "GGameState.h"
+#include "Common/GMovingFog.h"
 #include "GRaceFinish.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -18,7 +19,15 @@ AWhos_DrivingGameMode::AWhos_DrivingGameMode()
 {
 	GameStateClass = AGGameState::StaticClass();
 }
-
+void AWhos_DrivingGameMode::SpawnFog()
+{
+	FTransform transform = FTransform::Identity;
+	FActorSpawnParameters parameters;
+	parameters.Owner = this;
+	parameters.Instigator = GetInstigator();
+	parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	fog = GetWorld()->SpawnActor<AGMovingFog>(fogClass, transform, parameters);
+}
 void AWhos_DrivingGameMode::SpawnCar()
 {
 	if (!car)
@@ -90,6 +99,16 @@ void AWhos_DrivingGameMode::BeginPlay()
 	{
 		UE_LOG(LogTemp, Log, TEXT("Successfully spawned %s at %s."), *car->GetName(), *car->GetActorLocation().ToString());
 		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Car spawned"));
+		SpawnFog();
+		if (fog)
+		{
+			fog->playerRef = car;
+		}
+		else
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("COULDN'T SPAWN FOG"));
+		}
+
 	}
 	if (GS)
 	{

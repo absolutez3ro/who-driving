@@ -378,20 +378,12 @@ void AGNewCommoncar::OnCarRammed(UPrimitiveComponent* rammer, UPrimitiveComponen
 	{
 		return;
 	}	
-	if (!HasAuthority())
-	{
-		return;
-	}
-	if (speed <= ramMinSpeed)
+	if (!HasAuthority() || speed <= ramMinSpeed || rammer == GetMesh() || target != GetMesh())
 	{
 		return;
 	}
 	FVector enemyLoc;
 	FVector playerLoc;
-	if (rammer == GetMesh())
-	{
-		return;
-	}
 	playerLoc = rammer->GetComponentLocation();
 	enemyLoc = target->GetComponentLocation();
 	float speedMultiplyer = FMath::Atan(speed) * speedDamageMultiplyerMaximum;
