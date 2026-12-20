@@ -145,7 +145,7 @@ void UGVehicleCombatComponent::BeginPlay()
 		if (GI->singlePlayer)
 		{
 			playerData = playerDataSingle;
-			UE_LOG(LogTemp, Error, TEXT("SWITCHING TO SINGLEPLAYER DA in player car"));
+			UE_LOG(LogTemp, Display, TEXT("SWITCHING TO SINGLEPLAYER DA in player car"));
 		}
 	}
 	maxHealth = playerData->MaxHealth;
@@ -155,7 +155,6 @@ void UGVehicleCombatComponent::BeginPlay()
 	reviveHealth = playerData->ReviveHealth;
 	reviveTimeSeconds = playerData->ReviveTimeSeconds;
 	OnHealthUpdate.Broadcast(health, maxHealth);
-	onAimingChanged.Broadcast();
 }
 
 void UGVehicleCombatComponent::SpawnLoadout()
@@ -180,6 +179,7 @@ void UGVehicleCombatComponent::SpawnLoadout()
 	}
 	selectedWeaponIndex = FMath::Max(0, FindDriverCabinWeaponIndex());
 	OnRep_Loadout();
+	OnRep_IsAiming();
 }
 
 int32 UGVehicleCombatComponent::FindDriverCabinWeaponIndex() const
@@ -308,6 +308,7 @@ bool UGVehicleCombatComponent::RequestWindow(bool bOutside)
 	}
 	RefreshDriverLock();
 	GetOwner()->ForceNetUpdate();
+	OnWindowToggle.Broadcast();
 	return true;
 }
 
@@ -347,6 +348,7 @@ bool UGVehicleCombatComponent::SelectWeapon(int32 weaponIndex)
 	OnRep_Loadout();
 	GetOwner()->ForceNetUpdate();
 	onAimingChanged.Broadcast();
+	OnWeaponChanged.Broadcast();
 	return true;
 }
 
@@ -373,15 +375,6 @@ void UGVehicleCombatComponent::OnRep_Knockout()
 {
 	RefreshPresentation();
 }
-
-//void UGVehicleCombatComponent::OnRep_Damage()
-//{
-//	if (IsLocallyOwned())
-//	{
-//		OnDamaged.Broadcast(replicatedDamageAmount);
-//	}
-//}
-
 void UGVehicleCombatComponent::Client_OnDamaged_Implementation(float damage)
 {
 	UE_LOG(LogTemp, Warning,

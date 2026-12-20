@@ -585,15 +585,18 @@ void AGPlayerController::RequestLookedAtSeat()
 	{
 		UGVehicleSeatComponent* seat = Cast<UGVehicleSeatComponent>(hit.GetComponent());
 		AGPlayerCar* vehicle = Cast<AGPlayerCar>(hit.GetActor());
+		const FTransform& vehicleTransform = vehicle->GetActorTransform();
+		FVector locOrigin= vehicleTransform.InverseTransformPosition(origin);
+		FVector locaRotation = vehicleTransform.InverseTransformVectorNoScale(rotation.Vector());
 		if (hit.GetComponent() == vehicle->GetRadioComponent())
 		{
-			ServerRadioCommand(vehicle, EGVehicleRadioCommand::Toggle, origin, rotation.Vector());
+			ServerRadioCommand(vehicle, EGVehicleRadioCommand::Toggle, locOrigin, locaRotation);
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("Seat selection hit: actor=%s component=%s"), *GetNameSafe(hit.GetActor()), *GetNameSafe(hit.GetComponent()));
 		if (seat)
 		{
-			ServerRequestVehicleSeat(vehicle, static_cast<int32>(seat->seatId), origin, rotation.Vector());
+			ServerRequestVehicleSeat(vehicle, static_cast<int32>(seat->seatId), locOrigin, locaRotation);
 		}
 	}
 }
@@ -614,21 +617,26 @@ void AGPlayerController::ServerRequestAmmoRefill_Implementation(AGPlayerCar* veh
 		vehicleTransform.TransformVectorNoScale(localViewDirection)))
 	{
 		weapon->RefillAmmo();
+		OnAmmoResupplied.Broadcast();
 	}
 }
 
 void AGPlayerController::ServerRequestVehicleSeat_Implementation(AGPlayerCar* vehicle, int32 seatIndex,
 	FVector_NetQuantize viewOrigin, FVector_NetQuantizeNormal viewDirection)
 {
+
 	const float now = GetWorld()->GetTimeSeconds();
 	if (now - lastSeatRequestTime < 0.15f || !IsValid(vehicle))
 	{
 		return;
 	}
+	const FTransform& vehicleTransform = vehicle->GetActorTransform();
+	const FVector origin = vehicleTransform.TransformPosition(viewOrigin);
+	const FVector direction = vehicleTransform.TransformVectorNoScale(viewDirection).GetSafeNormal();
 	lastSeatRequestTime = now;
-	const bool bAccepted = vehicle->GetSeatingComponent()->RequestSeat(this, seatIndex, viewOrigin, viewDirection);
+	const bool bAccepted = vehicle->GetSeatingComponent()->RequestSeat(this, seatIndex, origin, direction);
 	UE_LOG(LogTemp, Display, TEXT("Seat request: authority=%d controller=%s seat=%d accepted=%d origin=%s"),
-		HasAuthority(), *GetName(), seatIndex, bAccepted, *viewOrigin.ToString());
+		HasAuthority(), *GetName(), seatIndex, bAccepted, *origin.ToString());
 }
 
 void AGPlayerController::RequestVehicleExit()
@@ -794,14 +802,18 @@ bool AGPlayerController::IsRadioTargetValid(AGPlayerCar* vehicle, const FVector&
 void AGPlayerController::ServerRadioCommand_Implementation(AGPlayerCar* vehicle, EGVehicleRadioCommand command,
 	FVector_NetQuantize viewOrigin, FVector_NetQuantizeNormal viewDirection)
 {
+
 	const float now = GetWorld()->GetTimeSeconds();
 	if (!IsValid(vehicle) || now - lastRadioRequestTime < 0.2f)
 	{
 		return;
 	}
+	const FTransform& vehicleTransform = vehicle->GetActorTransform();
+	const FVector origin = vehicleTransform.TransformPosition(viewOrigin);
+	const FVector direction = vehicleTransform.TransformVectorNoScale(viewDirection).GetSafeNormal();
 	lastRadioRequestTime = now;
 	const bool bAllowed = command == EGVehicleRadioCommand::Toggle
-		? IsRadioTargetValid(vehicle, viewOrigin, viewDirection)
+		? IsRadioTargetValid(vehicle, origin, direction)
 		: (command == EGVehicleRadioCommand::Previous || command == EGVehicleRadioCommand::Next)
 			&& vehicle == seatedVehicle && IsVehicleOccupant();
 	if (bAllowed)
@@ -1074,21 +1086,27 @@ void AGPlayerController::ShowPauseMenu()
 		bShowMouseCursor = false;
 		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
 		{
-			if (vehicleMappingContext)
-			{
-				subsystem->AddMappingContext(vehicleMappingContext, 0);
-			}
 			if (mouseLookMappingContext)
 			{
 				subsystem->AddMappingContext(mouseLookMappingContext, 1);
 			}
+		}
+		/*
+		if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			if (vehicleMappingContext)
+			{
+				subsystem->AddMappingContext(vehicleMappingContext, 0);
+			}
+			
 			if (gameplayMappingContext) {
 				subsystem->AddMappingContext(gameplayMappingContext, 2);
 			}
 			if (skillcheckMappingContext) {
 				subsystem->AddMappingContext(skillcheckMappingContext, 10);
 			}
-		}
+		}*/
+		RefreshVehicleView();
 		SetInputMode(InputMode);
 	}
 	else
@@ -1114,8 +1132,8 @@ void AGPlayerController::ShowPauseMenu()
 		}
 		SetInputMode(InputMode);
 	}
-	OnPauseCalled.Broadcast();
 	pauseToggled = !(pauseToggled);
+	OnPauseCalled.Broadcast();
 }
 
 void AGPlayerController::LeaveRace_Implementation()
@@ -1169,7 +1187,7 @@ void AGPlayerController::HandleTutorialStarted()
 	bForceFireInputDisable = true;
 }
 
-void AGPlayerController::HandleSecondTutorialStep()
+void AGPlayerController::HandleTutorialSeatStep()
 {
 	ULocalPlayer* localPlayer = GetLocalPlayer();
 	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -1180,7 +1198,7 @@ void AGPlayerController::HandleSecondTutorialStep()
 	bForceVehicleInputDisable = true;
 }
 
-void AGPlayerController::HandleThirdTutorialStep()
+void AGPlayerController::HandleTutorialKillStep()
 {
 	bForceFireInputDisable = false;
 }
@@ -1192,6 +1210,24 @@ void AGPlayerController::HandleFinishTutorialStep()
 	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
 	{
 		EnableCarInput(subsystem);
+	}
+}
+
+void AGPlayerController::HandleTutorialRepairTextStep()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		DisableGameplayInput(subsystem);
+	}
+}
+
+void AGPlayerController::HandleTutorialRepairStep()
+{
+	ULocalPlayer* localPlayer = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* subsystem = localPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	{
+		EnableGameplayInput(subsystem);
 	}
 }
 

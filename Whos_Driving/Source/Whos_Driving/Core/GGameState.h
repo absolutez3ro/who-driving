@@ -139,6 +139,8 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	void ActivateTutorialCollar();
+
+
 protected:
 	void SpawnSpawner();
 	void BeginPlay() override;
@@ -169,8 +171,8 @@ protected:
 	void StopBeepLoop();
 	void OnBeepTick();
 
-	UPROPERTY(Replicated, BlueprintReadOnly)
-	int32 repairParts = 100;
+	UPROPERTY(Replicated, BlueprintReadOnly, EditDefaultsOnly)
+	int32 repairParts = 0;
 
 	UPROPERTY(Replicated, BlueprintReadOnly)
 	int32 enemyKills = 0;
@@ -197,6 +199,7 @@ protected:
 	float safeTime = 5.0f;
 	bool bIsSafeTimeEnded = false;
 	FTimerHandle safeTimer;
+	FTimerHandle tutorialTimer;
 
 	int32 currentCheckpointIndex = 0;
 };

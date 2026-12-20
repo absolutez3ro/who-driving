@@ -368,6 +368,12 @@ void AGAIControllerCommonCar::StartTutorialAttack()
 
 void AGAIControllerCommonCar::TutorialShoot()
 {
+	AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(GetPawn());
+	if (!enemyCar)
+	{
+		return;
+	}
+
 	if (!bTutorialAttack || tutorialShotsRemaining <= 0)
 	{
 		return;
@@ -391,7 +397,7 @@ void AGAIControllerCommonCar::TutorialShoot()
 	if (doorState.currentHP > 0.0f)
 	{
 		playerCarRef->DamageModule(tutorialTargetModule, tutorialDamage);
-		GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Red, TEXT("Tutorial enemy shoots"));
+		enemyCar->PlayShotSound(hitSound);
 	}
 	tutorialShotsRemaining--;
 	if (tutorialShotsRemaining > 0)
