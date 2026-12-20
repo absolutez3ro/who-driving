@@ -152,14 +152,6 @@ void AGNewCommoncar::EndPlay(const EEndPlayReason::Type endPlayReason)
 	Super::EndPlay(endPlayReason);
 }
 
-void AGNewCommoncar::Multicast_PlayExplosion_Implementation()
-{
-	if (explosionEffect)
-	{
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), explosionEffect, GetActorLocation(), GetActorRotation());
-	}
-}
-
 void AGNewCommoncar::OnMeshPhysicsCreated()
 {
 	// Chaos's RecreatePhysicsState runs from this same broadcast after our handler and resets wheel channels and COM.
@@ -554,7 +546,6 @@ float AGNewCommoncar::TakeDamage(float damageAmount, FDamageEvent const& damageE
 		{
 			int32 scrapPrice = FMath::RandRange(normalEnemyDropMin, normalEnemyDropMax);
 			OnDeath.Broadcast(scrapPrice);
-			Multicast_PlayExplosion();
 			HandleDeath();
 		}
 	}

@@ -94,12 +94,6 @@ protected:
 	int32 normalEnemyDropMax = 0;
 	float currentHp = 1;
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_PlayExplosion();
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Effects")
-	TObjectPtr<UNiagaraSystem> explosionEffect;
-
 private:
 	UFUNCTION()
 	void OnChassisHit(UPrimitiveComponent* hitComponent, AActor* otherActor, UPrimitiveComponent* otherComponent,
