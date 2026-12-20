@@ -11,7 +11,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnWheelChangeState, int32, wheelIn
 /**
  * 
  */
-UCLASS()
+UCLASS(BlueprintType, Blueprintable)
 class WHOS_DRIVING_API UGVehicleWheelModule : public UGVehicleModule
 {
 	GENERATED_BODY()
@@ -19,6 +19,7 @@ class WHOS_DRIVING_API UGVehicleWheelModule : public UGVehicleModule
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wheel")
 	int32 wheelIndex = 0;
+	UPROPERTY(BlueprintAssignable)
 	FOnWheelChangeState OnWheelChangeState;
 
 protected:

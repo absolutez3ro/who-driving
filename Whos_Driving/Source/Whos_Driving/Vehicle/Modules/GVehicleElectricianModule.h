@@ -11,11 +11,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnElectricianChangeState, EGModuleS
 /**
  * 
  */
-UCLASS()
+UCLASS(BlueprintType, Blueprintable)
 class WHOS_DRIVING_API UGVehicleElectricianModule : public UGVehicleModule
 {
 	GENERATED_BODY()
 public:
+	UPROPERTY(BlueprintAssignable)
 	FOnElectricianChangeState OnElectricianChangeState;
 protected:
 	void OnDestroyed() override;
