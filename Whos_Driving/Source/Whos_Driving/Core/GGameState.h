@@ -139,6 +139,8 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	void ActivateTutorialCollar();
+
+
 protected:
 	void SpawnSpawner();
 	void BeginPlay() override;
@@ -197,6 +199,7 @@ protected:
 	float safeTime = 5.0f;
 	bool bIsSafeTimeEnded = false;
 	FTimerHandle safeTimer;
+	FTimerHandle tutorialTimer;
 
 	int32 currentCheckpointIndex = 0;
 };

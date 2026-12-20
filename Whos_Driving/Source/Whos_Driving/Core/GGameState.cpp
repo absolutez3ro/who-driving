@@ -88,13 +88,15 @@ void AGGameState::BeginPlay()
 		collarDetonationTime = carData->CollarTimeSeconds;
 		safeTime = carData->SafeTimeSeconds;
 	}
-
-	GetWorldTimerManager().SetTimer(safeTimer, [this]()
-		{
-			bIsSafeTimeEnded = true;
-			GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("SAFE TIMER END"));
-			OnSafeTimerEnd.Broadcast();
-		}, safeTime, false);
+	if (!bCollarControlledByTutorial)
+	{
+		GetWorldTimerManager().SetTimer(safeTimer, [this]()
+			{
+				bIsSafeTimeEnded = true;
+				GEngine->AddOnScreenDebugMessage(INDEX_NONE, 2.0f, FColor::Purple, TEXT("SAFE TIMER END"));
+				OnSafeTimerEnd.Broadcast();
+			}, safeTime, false);
+	}
 
 	if (UGAudioManagerSubsystem* audioManager = GetGameInstance()->GetSubsystem<UGAudioManagerSubsystem>())
 	{
@@ -370,10 +372,14 @@ void AGGameState::ActivateTutorialCollar()
 	{
 		return;
 	}
-
-	bIsInvalidDirection = false;
-	bCollarControlledByTutorial = false;
-	HandleCollarActivate();
+	GetWorldTimerManager().SetTimer(tutorialTimer, [this]()
+		{
+			bIsInvalidDirection = false;
+			bCollarControlledByTutorial = false;
+			bIsSafeTimeEnded = true;
+			OnSafeTimerEnd.Broadcast();
+			//HandleCollarActivate();
+		}, 3.0f, false);
 }
 
 void AGGameState::SetRaceFailed(EGRaceFailureReason reason)
