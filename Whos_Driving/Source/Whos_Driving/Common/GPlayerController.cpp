@@ -585,15 +585,18 @@ void AGPlayerController::RequestLookedAtSeat()
 	{
 		UGVehicleSeatComponent* seat = Cast<UGVehicleSeatComponent>(hit.GetComponent());
 		AGPlayerCar* vehicle = Cast<AGPlayerCar>(hit.GetActor());
+		const FTransform& vehicleTransform = vehicle->GetActorTransform();
+		FVector locOrigin= vehicleTransform.InverseTransformPosition(origin);
+		FVector locaRotation = vehicleTransform.InverseTransformVectorNoScale(rotation.Vector());
 		if (hit.GetComponent() == vehicle->GetRadioComponent())
 		{
-			ServerRadioCommand(vehicle, EGVehicleRadioCommand::Toggle, origin, rotation.Vector());
+			ServerRadioCommand(vehicle, EGVehicleRadioCommand::Toggle, locOrigin, locaRotation);
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("Seat selection hit: actor=%s component=%s"), *GetNameSafe(hit.GetActor()), *GetNameSafe(hit.GetComponent()));
 		if (seat)
 		{
-			ServerRequestVehicleSeat(vehicle, static_cast<int32>(seat->seatId), origin, rotation.Vector());
+			ServerRequestVehicleSeat(vehicle, static_cast<int32>(seat->seatId), locOrigin, locaRotation);
 		}
 	}
 }
@@ -620,15 +623,19 @@ void AGPlayerController::ServerRequestAmmoRefill_Implementation(AGPlayerCar* veh
 void AGPlayerController::ServerRequestVehicleSeat_Implementation(AGPlayerCar* vehicle, int32 seatIndex,
 	FVector_NetQuantize viewOrigin, FVector_NetQuantizeNormal viewDirection)
 {
+
 	const float now = GetWorld()->GetTimeSeconds();
 	if (now - lastSeatRequestTime < 0.15f || !IsValid(vehicle))
 	{
 		return;
 	}
+	const FTransform& vehicleTransform = vehicle->GetActorTransform();
+	const FVector origin = vehicleTransform.TransformPosition(viewOrigin);
+	const FVector direction = vehicleTransform.TransformVectorNoScale(viewDirection).GetSafeNormal();
 	lastSeatRequestTime = now;
-	const bool bAccepted = vehicle->GetSeatingComponent()->RequestSeat(this, seatIndex, viewOrigin, viewDirection);
+	const bool bAccepted = vehicle->GetSeatingComponent()->RequestSeat(this, seatIndex, origin, direction);
 	UE_LOG(LogTemp, Display, TEXT("Seat request: authority=%d controller=%s seat=%d accepted=%d origin=%s"),
-		HasAuthority(), *GetName(), seatIndex, bAccepted, *viewOrigin.ToString());
+		HasAuthority(), *GetName(), seatIndex, bAccepted, *origin.ToString());
 }
 
 void AGPlayerController::RequestVehicleExit()
@@ -794,14 +801,18 @@ bool AGPlayerController::IsRadioTargetValid(AGPlayerCar* vehicle, const FVector&
 void AGPlayerController::ServerRadioCommand_Implementation(AGPlayerCar* vehicle, EGVehicleRadioCommand command,
 	FVector_NetQuantize viewOrigin, FVector_NetQuantizeNormal viewDirection)
 {
+
 	const float now = GetWorld()->GetTimeSeconds();
 	if (!IsValid(vehicle) || now - lastRadioRequestTime < 0.2f)
 	{
 		return;
 	}
+	const FTransform& vehicleTransform = vehicle->GetActorTransform();
+	const FVector origin = vehicleTransform.TransformPosition(viewOrigin);
+	const FVector direction = vehicleTransform.TransformVectorNoScale(viewDirection).GetSafeNormal();
 	lastRadioRequestTime = now;
 	const bool bAllowed = command == EGVehicleRadioCommand::Toggle
-		? IsRadioTargetValid(vehicle, viewOrigin, viewDirection)
+		? IsRadioTargetValid(vehicle, origin, direction)
 		: (command == EGVehicleRadioCommand::Previous || command == EGVehicleRadioCommand::Next)
 			&& vehicle == seatedVehicle && IsVehicleOccupant();
 	if (bAllowed)
