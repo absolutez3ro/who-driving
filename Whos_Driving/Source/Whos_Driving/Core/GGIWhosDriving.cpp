@@ -289,6 +289,7 @@ void UGGIWhosDriving::LoadEconomicData()
 
 void UGGIWhosDriving::CalculateMoneyOnFinish()
 {
+	OnRep_SinglePlayer();
 	AGGameState* gameState = GetWorld()->GetGameState<AGGameState>();
 	moneyFromKills = 0;
 	moneyFromRepairParts = 0;
