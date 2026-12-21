@@ -10,7 +10,6 @@ class UNightTools : public UBlueprintFunctionLibrary
 {
  GENERATED_BODY()
 public:
- UFUNCTION(BlueprintCallable) static void CheckCopy(UBlueprint* BP,bool edit);
  UFUNCTION(BlueprintCallable) static TArray<UWidget*> Widgets(UBlueprint* BP);
  UFUNCTION(BlueprintCallable) static UObject* MakeFont();
  UFUNCTION(BlueprintCallable) static bool Wire(USoundCue* Cue, USoundWave* Wave);

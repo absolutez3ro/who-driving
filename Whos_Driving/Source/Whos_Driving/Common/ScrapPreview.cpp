@@ -10,12 +10,6 @@
 #include "Components/PanelWidget.h"
 #include "UnrealClient.h"
 #include "Containers/Ticker.h"
-#include "Components/RetainerBox.h"
-#include "GPlayerController.h"
-#include "GVehicleCombatComponent.h"
-#include "Whos_DrivingCharacter.h"
-#include "Components/Button.h"
-#include "GLanguageSettings.h"
 
 static bool PreviewUI(float dt){
  if(!FParse::Param(FCommandLine::Get(),TEXT("ScrapReview")))return false;
@@ -23,66 +17,6 @@ static bool PreviewUI(float dt){
  auto* world=GEngine->GameViewport->GetWorld();
  auto* pc=world->GetFirstPlayerController();
  if(!pc|| !world->HasBegunPlay())return true;
- if(FParse::Param(FCommandLine::Get(),TEXT("VisorReview"))){
-  static int frames=0;
-  if(++frames%10)return true;
-  if(frames>540){FPlatformMisc::RequestExit(false);return false;}
-  TArray<UUserWidget*> screens;
-  UWidgetBlueprintLibrary::GetAllWidgetsOfClass(world,screens,UUserWidget::StaticClass(),true);
-  FString view;
-  for(auto* screen:screens){
-   FString name=screen->GetName();
-   if(name.Contains(TEXT("MainMenu")))view=TEXT("Home");
-   if(name.Contains(TEXT("BaseWidget")))view=TEXT("Drive");
-   if(name.Contains(TEXT("WBP_Shop")))view=TEXT("Garage");
-   if(name.Contains(TEXT("FirstLaunch")) && frames>=180)screen->SetVisibility(ESlateVisibility::Collapsed);
-  }
-  if(view.IsEmpty())return true;
-  const FString language = FInternationalization::Get().GetCurrentLanguage()->GetName();
-  FString run; FParse::Value(FCommandLine::Get(),TEXT("Capture="),run);
-  if (view == TEXT("Drive") && frames <= 220) {
-   auto* driver=Cast<AGPlayerController>(pc);
-   auto* ch=driver?driver->GetDriverCharacter():nullptr;
-   auto* component=ch?ch->GetCombatComponent():nullptr;
-   if (component){
-    if(frames==100) component->ApplyDamage(1.f,pc);
-    if(frames==120 || frames==150 || frames==180){
-     const float ratio=frames==120?.55f:frames==150?.45f:.20f;
-     component->RequestWindow(true);
-     component->ApplyDamage(component->GetHealth()-component->maxHealth*ratio,pc);
-    }
-    if(frames==130 || frames==160 || frames==190) component->RequestWindow(false);
-    float h=0,m=0;driver->GetCurrentHealth(h,m);
-    UE_LOG(LogTemp,Display,TEXT("HUDVERIFY %d %s combat=%.2f/%.2f UI=%.2f/%.2f"),frames,*language,component->GetHealth(),component->maxHealth,h,m);
-   }
-  }
-  if(frames==90||frames==110||frames==140||frames==170||frames==200||frames==270||frames==330){
-   FString path=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Optic")/(view+run+FString::FromInt(frames)+TEXT(".png")));
-   FScreenshotRequest::RequestScreenshot(path,true,false);
-  }
-  if(frames==220 && view==TEXT("Drive")){
-   auto* cls=LoadClass<UUserWidget>(nullptr,TEXT("/Game/Widgets/WBP_Pause.WBP_Pause_C"));
-   for(auto* screen:screens)if(auto* panel=Cast<UPanelWidget>(screen->GetWidgetFromName(TEXT("pauseScaleBox")))){
-    if(panel->GetChildrenCount()==0)panel->AddChild(CreateWidget<UUserWidget>(pc,cls));
-    panel->GetChildAt(0)->SetVisibility(ESlateVisibility::Visible);panel->SetVisibility(ESlateVisibility::Visible);
-   }
-  }
-  if(frames==280 && view==TEXT("Drive")){
-   TArray<UUserWidget*> sub;
-   UWidgetBlueprintLibrary::GetAllWidgetsOfClass(world,sub,UGLanguageSettings::StaticClass(),false);
-   for(auto* section:sub) if(auto* button=Cast<UButton>(section->GetWidgetFromName(TEXT("LanguageButton")))){
-    const FString prev=GGameUserSettingsIni;
-    GGameUserSettingsIni=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Optic")/(run+TEXT("TestSettings.ini")));
-    button->OnClicked.Broadcast();
-    GGameUserSettingsIni=prev;
-    UE_LOG(LogTemp,Display,TEXT("HUDLANG %s %s"),*language,*FInternationalization::Get().GetCurrentLanguage()->GetName());
-    break;
-   }
-  }
-  if(frames>=350 || (view!=TEXT("Drive") && frames>=210)){FPlatformMisc::RequestExit(false);return false;}
-
-  return true;
- }
  static int tick=0;
  if(++tick<60||tick%24)return true;
  static TWeakObjectPtr<UUserWidget> current;
