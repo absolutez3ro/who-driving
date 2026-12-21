@@ -72,8 +72,8 @@ protected:
 	FGChaseVehicleDriver chaseDriver;
 
 private:
-	// The sound of a shot that hit or missed, heard by every player.
-	void AnnounceShot(bool bHit);
+	// The sound and directional tracer of a shot that hit or missed, seen by every player.
+	void AnnounceShot(bool bHit, const AActor* targetActor);
 
 	void StopCar();
 	void DriveAlongSpline(float DeltaSeconds);

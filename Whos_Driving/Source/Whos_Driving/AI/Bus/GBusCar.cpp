@@ -29,6 +29,27 @@ void AGBusCar::BeginPlay()
 	GetMesh()->SetAnimInstanceClass(UGBusAnimInstance::StaticClass());
 }
 
+FVector AGBusCar::GetShotMuzzleLocation() const
+{
+	const USkeletalMeshComponent* mesh = GetMesh();
+	if (mesh)
+	{
+		const FName sideSocket = bGunOnLeftSide ? LeftGunMuzzleSocket : RightGunMuzzleSocket;
+		if (!sideSocket.IsNone() && mesh->DoesSocketExist(sideSocket))
+		{
+			return mesh->GetSocketLocation(sideSocket);
+		}
+		if (!TracerMuzzleSocket.IsNone() && mesh->DoesSocketExist(TracerMuzzleSocket))
+		{
+			return mesh->GetSocketLocation(TracerMuzzleSocket);
+		}
+	}
+
+	FVector fallback = TracerMuzzleOffset;
+	fallback.Y += bGunOnLeftSide ? -FMath::Abs(GunMuzzleSideOffset) : FMath::Abs(GunMuzzleSideOffset);
+	return GetActorTransform().TransformPosition(fallback);
+}
+
 void AGBusCar::FollowChassisPose()
 {
 	TInlineComponentArray<USkeletalMeshComponent*> parts;

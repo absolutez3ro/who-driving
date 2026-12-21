@@ -13,6 +13,7 @@
  */
 class UGEnemyBaseDataAsset;
 class UPrimitiveComponent;
+class AGEnemyTracer;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGOnDeath, int32, scrapPrice);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGOnDamaged, float, damageAmount, int32, myWaveNumber);
@@ -22,6 +23,8 @@ class WHOS_DRIVING_API AGNewCommoncar : public AWheeledVehiclePawn
 {
 	GENERATED_BODY()
 public:
+	AGNewCommoncar();
+
 	// Sets default values for this character's properties
 
 	// Called every frame
@@ -39,12 +42,22 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void PlayMissSound(USoundBase* MissSound);
 
-	// Cosmetic side of a shot (muzzle flash, sound, tracer); damage is applied by the AI controller
-	//UFUNCTION(NetMulticast, Unreliable)
-	//void MulticastShotFired(FVector target, bool bHit);
+	// Cosmetic side of a shot; damage remains server-authoritative in the AI controller.
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastShotFired(FVector_NetQuantize target);
 
-	//UFUNCTION(BlueprintImplementableEvent, Category = "Combat")
-	//void OnShotFired(FVector target, bool bHit);
+	// Uses an animated weapon socket when available, otherwise a local offset on the vehicle.
+	virtual FVector GetShotMuzzleLocation() const;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|VFX")
+	TSubclassOf<AGEnemyTracer> TracerClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|VFX")
+	FName TracerMuzzleSocket = TEXT("MuzzleSocket");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|VFX")
+	// Fastbeck has no muzzle socket: measured at its left window, in vehicle-local centimetres.
+	FVector TracerMuzzleOffset = FVector(90.0, -125.0, 120.0);
 
 	UPROPERTY(BlueprintAssignable, Category = "Game Events")
 	FGOnDeath OnDeath;

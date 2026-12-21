@@ -397,7 +397,7 @@ void AGAIControllerCommonCar::TutorialShoot()
 	if (doorState.currentHP > 0.0f)
 	{
 		playerCarRef->DamageModule(tutorialTargetModule, tutorialDamage);
-		enemyCar->PlayShotSound(hitSound);
+		AnnounceShot(true, playerCarRef);
 	}
 	tutorialShotsRemaining--;
 	if (tutorialShotsRemaining > 0)
@@ -420,13 +420,30 @@ void AGAIControllerCommonCar::Shoot_Implementation()
 	}
 }
 
-void AGAIControllerCommonCar::AnnounceShot(bool bHit)
+void AGAIControllerCommonCar::AnnounceShot(bool bHit, const AActor* targetActor)
 {
 	AGNewCommoncar* enemyCar = Cast<AGNewCommoncar>(GetPawn());
-	if (!enemyCar)
+	if (!enemyCar || !IsValid(targetActor))
 	{
 		return;
 	}
+
+	FVector targetPoint;
+	FVector targetExtent;
+	targetActor->GetActorBounds(false, targetPoint, targetExtent);
+	if (!bHit)
+	{
+		const FVector shotDirection = (targetPoint - enemyCar->GetShotMuzzleLocation()).GetSafeNormal();
+		FVector missSide = FVector::CrossProduct(FVector::UpVector, shotDirection).GetSafeNormal();
+		if (missSide.IsNearlyZero())
+		{
+			missSide = enemyCar->GetActorRightVector();
+		}
+		const float sideSign = FMath::RandBool() ? 1.0f : -1.0f;
+		targetPoint += missSide * FMath::RandRange(120.0f, 280.0f) * sideSign;
+		targetPoint.Z += FMath::RandRange(50.0f, 180.0f);
+	}
+	enemyCar->MulticastShotFired(targetPoint);
 
 	if (bHit)
 	{
@@ -514,7 +531,7 @@ bool AGAIControllerCommonCar::FireShot()
 	if (FMath::RandRange(0.0f, 1.0f) > hitChance)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Enemy] Missed"));
-		AnnounceShot(false);
+		AnnounceShot(false, targetActor);
 		return true;
 	}
 
@@ -622,7 +639,7 @@ bool AGAIControllerCommonCar::FireShot()
 		);
 	}
 
-	AnnounceShot(true);
+	AnnounceShot(true, targetActor);
 	return true;
 }
 

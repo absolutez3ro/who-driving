@@ -37,6 +37,18 @@ public:
 	// Seconds from the moment a door starts to open until the gun is out and may shoot.
 	float GetDeployTime() const;
 
+	FVector GetShotMuzzleLocation() const override;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bus|VFX")
+	FName LeftGunMuzzleSocket = TEXT("Muzzle");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bus|VFX")
+	FName RightGunMuzzleSocket = TEXT("Muzzle");
+
+	// Fallback offset from the vehicle centre towards the active door when the skeleton has no muzzle socket.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bus|VFX", meta = (ClampMin = "0", Units = "cm"))
+	float GunMuzzleSideOffset = 180.0f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bus|Animation")
 	TObjectPtr<UAnimSequence> slideDoorLeftOpen;
 

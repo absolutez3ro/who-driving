@@ -21,6 +21,7 @@
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Vehicle/Collision/GCarContactSubsystem.h"
 #include "NiagaraFunctionLibrary.h"
+#include "VFX/GEnemyTracer.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogChaseImpact, Log, All);
 
@@ -42,6 +43,11 @@ namespace
 	constexpr float spawnGroundTraceDown = 60.0f;
 }
 
+
+AGNewCommoncar::AGNewCommoncar()
+{
+	TracerClass = AGEnemyTracer::StaticClass();
+}
 
 // Called when the game starts or when spawned
 void AGNewCommoncar::BeginPlay()
@@ -484,6 +490,34 @@ void AGNewCommoncar::Tick(float deltaTime)
 			CacheOriginalMassProperties();
 			ApplyBodyMassProperties(centerOfMassDrop, false);
 		}
+	}
+}
+
+FVector AGNewCommoncar::GetShotMuzzleLocation() const
+{
+	const USkeletalMeshComponent* mesh = GetMesh();
+	if (mesh && !TracerMuzzleSocket.IsNone() && mesh->DoesSocketExist(TracerMuzzleSocket))
+	{
+		return mesh->GetSocketLocation(TracerMuzzleSocket);
+	}
+	return GetActorTransform().TransformPosition(TracerMuzzleOffset);
+}
+
+void AGNewCommoncar::MulticastShotFired_Implementation(FVector_NetQuantize target)
+{
+	UWorld* world = GetWorld();
+	if (!world || GetNetMode() == NM_DedicatedServer || !TracerClass)
+	{
+		return;
+	}
+
+	FActorSpawnParameters spawnParameters;
+	spawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector muzzle = GetShotMuzzleLocation();
+	if (AGEnemyTracer* tracer = world->SpawnActor<AGEnemyTracer>(
+		TracerClass, muzzle, FRotator::ZeroRotator, spawnParameters))
+	{
+		tracer->InitializeShot(muzzle, target);
 	}
 }
 

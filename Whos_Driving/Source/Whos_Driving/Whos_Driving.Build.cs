@@ -22,6 +22,7 @@ public class Whos_Driving : ModuleRules
             "Slate",
 			"AnimGraphRuntime",
 			"AnimationCore",
+			"ChaosVehicles",
 			"OnlineSubsystem",
 			"OnlineSubsystemUtils",
 			"Niagara"
