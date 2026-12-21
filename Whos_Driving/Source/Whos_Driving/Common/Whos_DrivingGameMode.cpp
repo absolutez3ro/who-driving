@@ -167,7 +167,6 @@ void AWhos_DrivingGameMode::OnRaceFinished(bool lastLevel)
 
 void AWhos_DrivingGameMode::OnLevelEnd()
 {
-	GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("Level ended traveling")));
 	if (UWorld* World = GetWorld())
 	{
 		const FString url = shopLevel.GetLongPackageName() + TEXT("?listen");

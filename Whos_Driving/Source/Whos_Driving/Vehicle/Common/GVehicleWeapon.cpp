@@ -181,8 +181,19 @@ void AGVehicleWeapon::AttachMeshes()
 	}
 	AttachToActor(character, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	const FName socket = GetGripSocket();
-	const FTransform& offset = socket == TEXT("hand_l") ? character->GetCombatComponent()->robotAnimations->driverGrip
-														: definition->GripOffset;
+	FTransform offset = definition->GripOffset;
+	const auto* clips = character->GetCombatComponent()->robotAnimations.Get();
+	auto* body = character->GetWeaponAttachMesh(false, socket);
+	if (socket == TEXT("hand_l"))
+	{
+		offset = clips->driverGrip;
+	}
+	else if (clips && body != character->GetMesh() && clips->CanDrive(body->GetSkeletalMeshAsset()->GetSkeleton()))
+	{
+		// The robot's closed hand differs from the M8 donor's wrist and socket.
+		const FTransform socketInHand = body->GetSocketTransform(socket, RTS_ParentBoneSpace);
+		offset = UGRobotAnimationSet::RightWristInGun().Inverse().GetRelativeTransform(socketInHand);
+	}
 	for (auto* mesh : {GetFirstPersonMesh(), GetThirdPersonMesh()})
 	{
 		mesh->AttachToComponent(character->GetWeaponAttachMesh(mesh == GetFirstPersonMesh(), socket),

@@ -71,7 +71,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
 	FTransform driverGrip;
 
+	// End poses of A_DriveLookYaw and A_DriveLookPitch in vehicle space.
+	static constexpr float MinYaw = -112.0f;
+	static constexpr float MaxYaw = 92.0f;
+	static constexpr float MinPitch = -11.0f;
+	static constexpr float MaxPitch = 12.0f;
 	static constexpr float GripChangeAlpha = 0.15f;
+	// The gun is modelled along +Y. Both the mesh attachment and IK use this wrist frame.
+	static FTransform RightWristInGun();
+	FVector EyePosition(const FVector& head, const FVector& chest, double yaw) const;
 	bool CanDrive(const USkeleton* skeleton) const;
 	const FGRobotSeatClips* FindSeat(int32 seatIndex) const;
 	UAnimSequence* FindClip(int32 sourceSeat, int32 targetSeat) const;

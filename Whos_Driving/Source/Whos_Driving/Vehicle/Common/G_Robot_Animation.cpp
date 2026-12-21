@@ -22,6 +22,22 @@ UGRobotAnimationSet::UGRobotAnimationSet()
 	firstPersonBody = body.Object;
 }
 
+FTransform UGRobotAnimationSet::RightWristInGun()
+{
+	// Measured from the closed right glove on A_DriveSteer at its midpoint.
+	const FQuat orientation = FRotationMatrix::MakeFromXZ(FVector(-0.4583, -0.1338, 0.8787),
+		FVector(0.8851, 0.0211, 0.4649)).ToQuat();
+	return FTransform(orientation, FVector(-3.0, -9.1, -9.0));
+}
+
+FVector UGRobotAnimationSet::EyePosition(const FVector& head, const FVector& chest, double yaw) const
+{
+	FVector eye = head + FRotator(0, yaw, 0).RotateVector(eyeOffset);
+	const double aboveChest = 1.0 - FMath::SmoothStep(24.0, 39.0, FVector::Dist2D(eye, chest));
+	eye.Z += aboveChest * FMath::Clamp(chest.Z + chestClearance - eye.Z, 0.0, 8.0);
+	return eye;
+}
+
 bool UGRobotAnimationSet::CanDrive(const USkeleton* skeleton) const
 {
 	for (const auto* clip : {driveSteer.Get(), driveThrottle.Get(), driveBrake.Get(), driveLookYaw.Get(), driveLookPitch.Get()})
@@ -95,6 +111,14 @@ private:
 	void ApplyArm(FCSPose<FCompactPose>& pose, const FGRobotArm& target, FName handName) const;
 	void ApplyAim(FCSPose<FCompactPose>& pose) const;
 	void BlendDriving(FPoseContext& output) const;
+	void HoldWeapon(FPoseContext& output) const;
+	const UGRobotAnimationSet* gripSet = nullptr;
+	float ads = 0.0f;
+	float gripWeight = 0.0f;
+	bool pistol = false;
+	FTransform bodyToActor = FTransform::Identity;
+	FVector lens = FVector::ZeroVector;
+	FQuat meshForward = FQuat::Identity;
 	void AnimateWeapon(FCSPose<FCompactPose>& pose) const;
 
 	const UGRobotAnimationSet* driving = nullptr;
@@ -155,6 +179,7 @@ void FGRobotAnimationProxy::PreUpdate(UAnimInstance* instance, float deltaSecond
 	FAnimInstanceProxy::PreUpdate(instance, deltaSeconds);
 	sequence = nullptr;
 	driving = nullptr;
+	gripSet = nullptr;
 	driveWeight = kick = reload = 0.0f;
 	leftGrip = false;
 	aim = FRotator::ZeroRotator;
@@ -218,8 +243,28 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 		const auto* gun = weapon->GetThirdPersonMesh();
 		leftGrip = driving && seat == 0 && window < UGRobotAnimationSet::GripChangeAlpha &&
 			weapon->GetDefinition()->bUsableByDriverInCabin;
+		const auto* gunData = weapon->GetDefinition();
+		if (clips->CanDrive(clip->GetSkeleton()) && gun->DoesSocketExist(TEXT("OpticSocket")))
+		{
+			for (const auto& attachment : gunData->Attachments)
+			{
+				if (attachment.Socket == TEXT("OpticSocket") && attachment.Mesh)
+				{
+					gripSet = clips;
+					ads = combat->GetAimAlpha();
+					pistol = gunData->bUsableByDriverInCabin;
+					bodyToActor = robot->GetComponentTransform().GetRelativeTransform(character->GetActorTransform());
+					meshForward = gunData->MeshForwardRotation.Quaternion();
+					const FTransform optic = attachment.Offset * gun->GetSocketTransform(attachment.Socket, RTS_Component);
+					// Centre of the transparent aperture of SM_Sight, in attachment space.
+					lens = optic.TransformPosition(FVector(0.0, 5.85, 4.48));
+					break;
+				}
+			}
+		}
 		const float elapsed = now - combat->GetCosmeticShotTime();
 		const float ready = 1.0f - FMath::SmoothStep(0.0f, 0.12f, window) + outside;
+		gripWeight = ready;
 		if (elapsed >= 0.0f && elapsed < 0.19f)
 		{
 			kick = ready * FMath::SmoothStep(0.0f, 0.032f, elapsed) * (1.0f - FMath::SmoothStep(0.032f, 0.19f, elapsed));
@@ -231,7 +276,8 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 			reload = ready * FMath::SmoothStep(0.0f, 0.22f, phase) * (1.0f - FMath::SmoothStep(0.74f, 1.0f, phase));
 			const auto* definition = weapon->GetDefinition();
 			magazineInHand = gun->GetSocketTransform(definition->MagazineSocket, RTS_Component)
-				* definition->GripOffset * robot->GetSocketTransform(definition->GripSocket, RTS_ParentBoneSpace);
+				* (gripSet ? UGRobotAnimationSet::RightWristInGun().Inverse() :
+					definition->GripOffset * robot->GetSocketTransform(definition->GripSocket, RTS_ParentBoneSpace));
 		}
 	}
 	if (combatPose)
@@ -299,6 +345,11 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 
 	time = window * clip->GetPlayLength();
 	aim = view * outside;
+	if (gripSet && !leftGrip)
+	{
+		// Turning in the seat keeps the shoulders within reach when aiming to either side.
+		aim.Yaw = view.Yaw * gripWeight;
+	}
 }
 
 void FGRobotAnimationProxy::ApplyArm(FCSPose<FCompactPose>& pose, const FGRobotArm& target, FName handName) const
@@ -349,8 +400,11 @@ void FGRobotAnimationProxy::ApplyAim(FCSPose<FCompactPose>& pose) const
 	const double pitch = FMath::Clamp(double(aim.Pitch), -35.0, 45.0);
 	display.SetRotation(FQuat(right, FMath::DegreesToRadians(-pitch)) * display.GetRotation());
 	pose.SetComponentSpaceTransform(head, display);
-	ApplyArm(pose, leftArm, TEXT("hand_l"));
-	ApplyArm(pose, rightArm, TEXT("hand_r"));
+	if (!gripSet)
+	{
+		ApplyArm(pose, leftArm, TEXT("hand_l"));
+		ApplyArm(pose, rightArm, TEXT("hand_r"));
+	}
 }
 
 void FGRobotAnimationProxy::BlendDriving(FPoseContext& output) const
@@ -365,10 +419,11 @@ void FGRobotAnimationProxy::BlendDriving(FPoseContext& output) const
 	sample(wheel, driving->driveSteer, steer);
 	sample(gas, driving->driveThrottle, throttle);
 	sample(stop, driving->driveBrake, brake);
-	const float horizontal = FMath::Clamp(float(view.Yaw), -112.0f, 92.0f);
-	const float vertical = FMath::Clamp(float(view.Pitch), -11.0f, 12.0f);
-	sample(yaw, driving->driveLookYaw, 0.5f - 0.5f * horizontal / (horizontal > 0 ? 92.0f : 112.0f));
-	sample(pitch, driving->driveLookPitch, 0.5f + 0.5f * vertical / (vertical > 0 ? 12.0f : 11.0f));
+	using Limits = UGRobotAnimationSet;
+	const float horizontal = FMath::Clamp(float(view.Yaw), Limits::MinYaw, Limits::MaxYaw);
+	const float vertical = FMath::Clamp(float(view.Pitch), Limits::MinPitch, Limits::MaxPitch);
+	sample(yaw, driving->driveLookYaw, 0.5f - 0.5f * horizontal / (horizontal > 0 ? Limits::MaxYaw : -Limits::MinYaw));
+	sample(pitch, driving->driveLookPitch, 0.5f + 0.5f * vertical / (vertical > 0 ? Limits::MaxPitch : -Limits::MinPitch));
 
 	const FBoneContainer& bones = GetRequiredBones();
 	const auto rightLeg = FindBone(bones, TEXT("thigh_r"));
@@ -402,7 +457,7 @@ void FGRobotAnimationProxy::BlendDriving(FPoseContext& output) const
 	}
 
 	// Local-space pitch and yaw do not commute. Restore the common sight line
-	// after combining the arm, head and steering motion, preserving the baked cant.
+	// after combining the arm, head and steering motion.
 	FCSPose<FCompactPose> combined, neutral;
 	combined.InitPose(wheel.Pose);
 	neutral.InitPose(stop.Pose);
@@ -417,13 +472,36 @@ void FGRobotAnimationProxy::BlendDriving(FPoseContext& output) const
 		}
 		FTransform joint = combined.GetComponentSpaceTransform(bone);
 		joint.SetRotation((look * neutral.GetComponentSpaceTransform(bone).GetRotation()).GetNormalized());
-		if (name == TEXT("hand_l") && steer < 0.5f)
+		if (name == TEXT("hand_l"))
 		{
+			// Roll the wrist and the socket together. The Blender proxy was canted
+			// 53 degrees. Keep 15 degrees with the taller M8 optic.
+			const FQuat roll(FVector::YAxisVector, FMath::DegreesToRadians(38.0));
+			joint.SetRotation((look * roll * neutral.GetComponentSpaceTransform(bone).GetRotation()).GetNormalized());
 			// Clear the steering hand as it crosses the top of the rim on a left turn.
-			const float reach = FMath::Square(1.0f - 2.0f * steer) * FMath::SmoothStep(-26.0f, 10.0f, horizontal);
-			const FVector clearance(0.0, 3.2 * reach, 11.0 * reach * (1.0f - FMath::SmoothStep(33.0f, 70.0f, horizontal)));
+			const float reach = FMath::Square(FMath::Max(0.0f, 1.0f - 2.0f * steer)) * FMath::SmoothStep(-26.0f, 10.0f, horizontal);
+			// Lower the optic below the road sightline only in the forward lane.
+			const float lower = (1.0f - FMath::SmoothStep(5.0f, 32.0f, FMath::Abs(horizontal))) * (1.0f - reach);
+			const FVector clearance(0.0, 3.2 * reach, -5.0 * lower + 11.0 * reach * (1.0f - FMath::SmoothStep(33.0f, 70.0f, horizontal)));
 			const FVector pole = combined.GetComponentSpaceTransform(bones.GetParentBoneIndex(bone)).GetLocation();
 			ApplyArm(combined, {pole, joint.GetLocation() + clearance, joint.GetRotation(), 1.0f, true}, name);
+
+			// Open the thumb around the backstrap and the index around the wider trigger guard.
+			const FVector gripUp = (joint.GetRotation() * driving->driverGrip.GetRotation()).GetAxisZ();
+			const auto adjustFinger = [&](FName finger, double degrees)
+			{
+				const auto base = FindBone(bones, finger);
+				if (base.IsValid())
+				{
+					FTransform knuckle = combined.GetComponentSpaceTransform(base);
+					knuckle.SetRotation(FQuat(gripUp, FMath::DegreesToRadians(degrees)) * knuckle.GetRotation());
+					combined.SetComponentSpaceTransform(base, knuckle);
+				}
+			};
+			adjustFinger(TEXT("thumb_01_l"), 20.0);
+			adjustFinger(TEXT("thumb_02_l"), -5.0);
+			adjustFinger(TEXT("thumb_03_l"), -18.0);
+			adjustFinger(TEXT("index_01_l"), -17.0);
 		}
 		else
 		{
@@ -435,6 +513,106 @@ void FGRobotAnimationProxy::BlendDriving(FPoseContext& output) const
 	{
 		output.Pose[bone].BlendWith(wheel.Pose[bone], driveWeight);
 	}
+}
+
+void FGRobotAnimationProxy::HoldWeapon(FPoseContext& output) const
+{
+	const FBoneContainer& bones = GetRequiredBones();
+	const auto head = FindBone(bones, TEXT("head"));
+	const auto chest = FindBone(bones, TEXT("spine_03"));
+	const auto left = FindBone(bones, TEXT("hand_l"));
+	const auto right = FindBone(bones, TEXT("hand_r"));
+	if (!head.IsValid() || !chest.IsValid() || !left.IsValid() || !right.IsValid())
+	{
+		return;
+	}
+
+	if (!leftGrip)
+	{
+		// The seat clips leave the fingers open. Copy just the curled digits from the
+		// neutral steering/pistol pose and keep both wrists free for the grip solve.
+		FPoseContext grasp(output);
+		grasp.ResetToRefPose();
+		FAnimationPoseData data(grasp);
+		gripSet->driveSteer->GetAnimationPose(data, FAnimExtractContext(double(gripSet->driveSteer->GetPlayLength() * 0.5f), false));
+		for (const auto bone : output.Pose.ForEachBoneIndex())
+		{
+			if (bones.BoneIsChildOf(bone, right) || bones.BoneIsChildOf(bone, left))
+			{
+				output.Pose[bone].BlendWith(grasp.Pose[bone], gripWeight);
+			}
+		}
+	}
+
+	FCSPose<FCompactPose> pose;
+	pose.InitPose(output.Pose);
+	// Read this frame's head, including steering and window motion. Last frame's
+	// camera would leave the sight lagging behind the car on every turn.
+	const auto inActor = [&](FCompactPoseBoneIndex bone)
+	{
+		return bodyToActor.TransformPosition(pose.GetComponentSpaceTransform(bone).GetLocation());
+	};
+	const FVector eye = bodyToActor.InverseTransformPosition(gripSet->EyePosition(inActor(head), inActor(chest), view.Yaw));
+	const FQuat look = bodyToActor.GetRotation().Inverse() * view.Quaternion();
+	const FVector low = pistol ? FVector(43, 12, -8) : FVector(37, 12, -6);
+	const FVector raised(pistol ? 41 : 36, 0, 0);
+	const FQuat gunRotation = look * meshForward;
+	const FTransform wrist = leftGrip ? gripSet->driverGrip.Inverse() : UGRobotAnimationSet::RightWristInGun();
+	// Turn the open side of the curled fingers inward toward the pistol grip or fore-end.
+	const FQuat palm = FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(pistol ? 25.0 : 39.0)) *
+		FQuat(FVector::YAxisVector, FMath::DegreesToRadians(pistol ? 12.0 : 65.0));
+	const FTransform support(palm * gripSet->driverGrip.GetRotation().Inverse(),
+		pistol ? FVector(3.6, -11.2, -11.5) : FVector(5.6, 7.0, 0.5));
+	const FVector axis = look.GetAxisX();
+	FVector center = eye + look.RotateVector(FMath::Lerp(low, raised, ads));
+
+	// Pull the gun along the sight line until both wrists are within reach.
+	// Independent IK clamping would separate the support hand from the gun.
+	const auto fitArm = [&](FCompactPoseBoneIndex hand, const FTransform& target)
+	{
+		const auto elbow = bones.GetParentBoneIndex(hand);
+		const auto shoulder = bones.GetParentBoneIndex(elbow);
+		const FVector upper = pose.GetComponentSpaceTransform(shoulder).GetLocation();
+		const FVector lower = pose.GetComponentSpaceTransform(elbow).GetLocation();
+		const double reach = FVector::Distance(upper, lower) +
+			FVector::Distance(lower, pose.GetComponentSpaceTransform(hand).GetLocation()) - 0.25;
+		const FVector toGrip = center + gunRotation.RotateVector(target.GetLocation() - lens) - upper;
+		const double along = toGrip.Dot(axis);
+		const double limit = FMath::Sqrt(FMath::Max(0.0, reach * reach - (toGrip - along * axis).SizeSquared()));
+		const double clearance = FMath::Max(0.0, (center - eye).Dot(axis) - 28.0);
+		center -= axis * FMath::Clamp(along - limit, 0.0, clearance);
+	};
+	fitArm(leftGrip ? left : right, wrist);
+	if (!leftGrip)
+	{
+		fitArm(left, support);
+	}
+	const FTransform gun(gunRotation, center - gunRotation.RotateVector(lens));
+	auto place = [&](FName name, FTransform inGun, float alpha, double side)
+	{
+		const FTransform target = inGun * gun;
+		const FVector pole = eye + look.RotateVector(FVector(0, side * 32, -42));
+		ApplyArm(pose, {pole, target.GetLocation(), target.GetRotation(), alpha, true}, name);
+	};
+	if (leftGrip)
+	{
+		// Preserve the authored wheel clearance outside ADS.
+		place(TEXT("hand_l"), wrist, ads * gripWeight, -1);
+	}
+	else
+	{
+		place(TEXT("hand_r"), wrist, gripWeight, 1);
+		place(TEXT("hand_l"), support, gripWeight, -1);
+		// Bring the right thumb alongside the backstrap.
+		const auto thumb = FindBone(bones, TEXT("thumb_01_r"));
+		if (thumb.IsValid())
+		{
+			FTransform knuckle = pose.GetComponentSpaceTransform(thumb);
+			knuckle.SetRotation(FQuat(gunRotation.GetAxisZ(), FMath::DegreesToRadians(19.0 * gripWeight)) * knuckle.GetRotation());
+			pose.SetComponentSpaceTransform(thumb, knuckle);
+		}
+	}
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPosesSafe(pose, output.Pose);
 }
 
 void FGRobotAnimationProxy::AnimateWeapon(FCSPose<FCompactPose>& pose) const
@@ -454,6 +632,18 @@ void FGRobotAnimationProxy::AnimateWeapon(FCSPose<FCompactPose>& pose) const
 	const FVector pole = pose.GetComponentSpaceTransform(bones.GetParentBoneIndex(hand)).GetLocation();
 	const FQuat orientation = (sight * turn * sight.Inverse() * grip.GetRotation()).GetNormalized();
 	ApplyArm(pose, {pole, grip.GetLocation() + pull, orientation, 1.0f, true}, name);
+	if (gripSet && !leftGrip && kick > 0.0f)
+	{
+		// Keep the support glove on the fore-end through the recoil arc.
+		const auto support = FindBone(bones, TEXT("hand_l"));
+		if (support.IsValid())
+		{
+			const auto target = pose.GetComponentSpaceTransform(support).GetRelativeTransform(grip) *
+				pose.GetComponentSpaceTransform(hand);
+			const FVector supportPole = pose.GetComponentSpaceTransform(bones.GetParentBoneIndex(support)).GetLocation();
+			ApplyArm(pose, {supportPole, target.GetLocation(), target.GetRotation(), 1.0f - reload, true}, TEXT("hand_l"));
+		}
+	}
 	if (!leftGrip && reload > 0.0f)
 	{
 		// Follow the animated magazine without moving the steering hand on driver reloads.
@@ -480,6 +670,10 @@ bool FGRobotAnimationProxy::Evaluate(FPoseContext& output)
 			output.Pose[FCompactPoseBoneIndex(0)].AddToTranslation(-origin);
 			BlendDriving(output);
 			output.Pose[FCompactPoseBoneIndex(0)].AddToTranslation(origin);
+		}
+		if (gripSet && gripWeight > 0.0f)
+		{
+			HoldWeapon(output);
 		}
 		if (kick > 0.0f || reload > 0.0f)
 		{

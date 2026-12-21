@@ -233,6 +233,7 @@ void AGPlayerController::LookInput(const FInputActionValue& value)
 	if (character)
 	{
 		const FVector2D lookAxis = value.Get<FVector2D>();
+		character->UpdateVehicleLook(IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt), 0.0f);
 		character->DoAim(lookAxis.X, lookAxis.Y);
 	}
 }

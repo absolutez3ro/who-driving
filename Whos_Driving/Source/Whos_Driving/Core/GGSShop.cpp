@@ -22,12 +22,10 @@ void AGGSShop::SpawnCar()
 	}
 	if (!car)
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("NO car, spawning"));
 		FActorSpawnParameters parameters;
 		parameters.Owner = this;
 		parameters.Instigator = GetInstigator();
 		parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		FTransform tr = FTransform::Identity;
 		FTransform transform(FRotator(0, -130.0f, 0), FVector(732.0f, -50.0f, -448.0f));
 		car = GetWorld()->SpawnActor<AGPlayerCar>(carClass, transform, parameters);
 		if (!gi) {
@@ -44,15 +42,12 @@ void AGGSShop::SpawnCar()
 		car->baseCarHealth = gi->GetCarData().baseCarHealth;
 		UGVehicleMovementComponent* movementComponent = Cast<UGVehicleMovementComponent>(car->GetVehicleMovementComponent());
 		movementComponent->SetUpgradeLevels(gi->carUpgradeData.AccelerationLevel, gi->carUpgradeData.maxSpeedLevel);
-		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::White, FString::Printf(TEXT(" ammo level pistol %i"), gi->characterUpgradeData.ammoLevelPistol));
-		GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::White, FString::Printf(TEXT(" ammo level rifle %i"), gi->characterUpgradeData.ammoLevelRifle));
 		car->ApplyModuleStates();
 		TryToTutorialDamage();
 		OnRep_Car();
 	}
 	else
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Car already exists"));
 		OnRep_Car();
 	}
 }
@@ -464,7 +459,6 @@ int32 AGGSShop::GetUpgradeCostFromDataAsset(EGModuleType type)
 
 void AGGSShop::OnLevelEnd()
 {
-	GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("Level ended traveling")));
 	GetGameInstance<UGGIWhosDriving>()->FetchCarData();
 	if (!HasAuthority())
 	{

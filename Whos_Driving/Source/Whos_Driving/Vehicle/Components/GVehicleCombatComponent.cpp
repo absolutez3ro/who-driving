@@ -425,7 +425,11 @@ void UGVehicleCombatComponent::StopFiring()
 {
 	bTriggerHeld = false;
 	burstRemaining = 0;
-	bAiming = false;
+	if (bAiming)
+	{
+		bAiming = false;
+		OnRep_IsAiming();
+	}
 	GetWorld()->GetTimerManager().ClearTimer(fireTimer);
 	GetOwner()->ForceNetUpdate();
 }
@@ -475,8 +479,16 @@ void UGVehicleCombatComponent::UpdateView(const FVector& direction)
 
 FVector UGVehicleCombatComponent::GetAimDirection() const
 {
-	return IsLocallyOwned() && GetCharacter() ? GetCharacter()->GetFirstPersonCameraComponent()->GetForwardVector()
-											  : FVector(aimDirection);
+	const AWhos_DrivingCharacter* character = GetCharacter();
+	if (!IsLocallyOwned() || !character)
+	{
+		return FVector(aimDirection);
+	}
+	if (GetSeatIndex() != INDEX_NONE)
+	{
+		return character->GetActorQuat().RotateVector(character->GetVehicleAim().Vector());
+	}
+	return character->GetFirstPersonCameraComponent()->GetForwardVector();
 }
 
 FRotator UGVehicleCombatComponent::GetAimRotation() const
@@ -553,7 +565,7 @@ void UGVehicleCombatComponent::TryFire()
 	const FVector origin = GetCharacter()->GetFirstPersonCameraComponent()->GetComponentLocation();
 	const FVector direction = FMath::VRandCone(
 		FVector(aimDirection),
-		FMath::DegreesToRadians(definition->SpreadDegrees * (bAiming ? definition->AimSpreadMultiplier : 1.0f)));
+		FMath::DegreesToRadians(GetSpread()));
 	const FVector end = origin + direction * FMath::Clamp(definition->Range, 1.0f, 100000.0f);
 	// The server uses the crosshair for hit detection. Animated muzzle sockets are used for effects.
 	FHitResult hit;
@@ -590,7 +602,13 @@ void UGVehicleCombatComponent::SetAiming_Implementation(bool bNewAiming)
 	{
 		return;
 	}
-	bAiming = bNewAiming && CanFire();
+	// Accept the press during equip. Keep the gun down until the draw finishes.
+	const bool aiming = bNewAiming && IsPlayerValid() && GetCurrentWeapon();
+	if (bAiming == aiming)
+	{
+		return;
+	}
+	bAiming = aiming;
 	GetOwner()->ForceNetUpdate();
 	OnRep_IsAiming();
 }
@@ -608,7 +626,7 @@ float UGVehicleCombatComponent::GetSpread()
 		return 0.0f;
 	}
 	UGWeaponDefinition* definition = weapon->GetDefinition();
-	return definition->SpreadDegrees;
+	return definition ? definition->SpreadDegrees * (bAiming ? definition->AimSpreadMultiplier : 1.0f) : 0.0f;
 }
 bool UGVehicleCombatComponent::RequestReload()
 {
@@ -719,8 +737,9 @@ void UGVehicleCombatComponent::UpdateRobotView()
 	const FVector chest = body->GetSocketTransform(TEXT("spine_03"), RTS_Actor).GetLocation();
 	const FVector eyeMarker = body->GetSocketTransform(TEXT("fp_camera"), RTS_Actor).GetLocation();
 	USceneComponent* pivot = character->GetCameraRoot();
-	const FRotator heading(0.0f, pivot->GetRelativeRotation().Yaw, 0.0f);
-	FVector eye = head + heading.RotateVector(robotAnimations->eyeOffset);
+	// Turning the independent view must not move the shot origin around the head.
+	const double yaw = IsLocallyOwned() && GetVehicle() ? character->GetVehicleAim().Yaw : pivot->GetRelativeRotation().Yaw;
+	FVector eye = robotAnimations->EyePosition(head, chest, yaw);
 	FRotator look = FRotator::ZeroRotator;
 	if (AGPlayerCar* vehicle = GetVehicle())
 	{
@@ -738,10 +757,6 @@ void UGVehicleCombatComponent::UpdateRobotView()
 			look.Pitch = FMath::Clamp((facing.Z - 5.0) * 1.3 - 20.0, -36.0, 0.0) * weight;
 		}
 	}
-	// When the robot lies across the seats, its head is already clear of the breastplate.
-	const double aboveChest = 1.0 - FMath::SmoothStep(24.0, 39.0, FVector::Dist2D(eye, chest));
-	const double lift = FMath::Clamp(chest.Z + robotAnimations->chestClearance - eye.Z, 0.0, 8.0);
-	eye.Z += aboveChest * lift;
 	pivot->SetRelativeLocation(eye);
 	character->GetFirstPersonCameraComponent()->SetRelativeRotation(look);
 }
@@ -829,14 +844,22 @@ void UGVehicleCombatComponent::TickComponent(float deltaSeconds, ELevelTick tick
 	}
 	RefreshPresentation();
 	RefreshDriverLock();
+	const AGVehicleWeapon* weapon = GetCurrentWeapon();
+	const UGWeaponDefinition* definition = weapon ? weapon->GetDefinition() : nullptr;
+	const bool raise = bAiming && definition && !weapon->IsReloading() && weapon->IsEquipped() &&
+		GetServerTime() - equipStartTime >= definition->EquipTime;
+	const float duration = definition ? FMath::Max(0.05f, definition->AimTime) : 0.2f;
+	aimProgress = FMath::Clamp(aimProgress + (raise ? deltaSeconds : -deltaSeconds) / duration, 0.0f, 1.0f);
 	if (IsLocallyOwned() && GetPlayerController())
 	{
-		GetPlayerController()->SendCombatView(GetAimDirection());
+		AGPlayerController* controller = GetPlayerController();
+		GetCharacter()->UpdateVehicleLook(controller->IsInputKeyDown(EKeys::LeftAlt) ||
+			controller->IsInputKeyDown(EKeys::RightAlt), deltaSeconds);
+		controller->SendCombatView(GetAimDirection());
 		UCameraComponent* camera = GetCharacter()->GetFirstPersonCameraComponent();
-		const UGWeaponDefinition* definition = GetCurrentWeapon() ? GetCurrentWeapon()->GetDefinition() : nullptr;
-		const float target = bAiming && definition ? definition->AimFov : initialCameraFov;
-		camera->SetFieldOfView(FMath::FInterpTo(camera->FieldOfView, target, deltaSeconds,
-												definition ? 3.0f / FMath::Max(0.05f, definition->AimTime) : 10.0f));
+		// Keep ADS a modest zoom even for a custom resting FOV.
+		const float zoom = definition ? FMath::Clamp(definition->AimFov, initialCameraFov * 0.84f, initialCameraFov * 0.9f) : initialCameraFov;
+		camera->SetFieldOfView(FMath::Lerp(initialCameraFov, zoom, GetAimAlpha()));
 	}
 }
 

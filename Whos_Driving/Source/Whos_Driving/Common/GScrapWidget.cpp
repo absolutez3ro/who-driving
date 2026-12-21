@@ -1,4 +1,10 @@
 #include "GScrapWidget.h"
+#include "Camera/CameraComponent.h"
+#include "GPlayerController.h"
+#include "GVehicleCombatComponent.h"
+#include "Whos_DrivingCharacter.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
 
 #include "Components/Image.h"
 #include "Components/PanelWidget.h"
@@ -141,4 +147,28 @@ void UGScrapWidget::NativeTick(const FGeometry& geometry, float deltaTime)
 			widget->SetRenderTranslation(layer.origin + offset * layer.depth);
 		}
 	}
+}
+
+int32 UGScrapWidget::NativePaint(const FPaintArgs& args, const FGeometry& geometry, const FSlateRect& culling,
+	FSlateWindowElementList& elements, int32 layer, const FWidgetStyle& style, bool enabled) const
+{
+	int32 top = Super::NativePaint(args, geometry, culling, elements, layer, style, enabled);
+	const auto* pc = driving ? Cast<AGPlayerController>(GetOwningPlayer()) : nullptr;
+	const auto* character = pc ? pc->GetDriverCharacter() : nullptr;
+	const auto* combat = character ? character->GetCombatComponent() : nullptr;
+	if (combat && combat->GetAimAlpha() > 0.0f && !pc->IsPaused() &&
+		character->GetFirstPersonCameraComponent()->GetForwardVector().Dot(combat->GetAimDirection()) > 0.99999)
+	{
+		const FVector2f center(geometry.GetLocalSize() * 0.5f);
+		auto dot = [&](float radius, FLinearColor color)
+		{
+			color.A *= combat->GetAimAlpha();
+			FSlateDrawElement::MakeBox(elements, ++top, geometry.ToPaintGeometry(FVector2f(radius * 2),
+				FSlateLayoutTransform(center - FVector2f(radius))), FCoreStyle::Get().GetBrush("WhiteBrush"),
+				ESlateDrawEffect::None, color);
+		};
+		dot(4.5f, FLinearColor(0.01f, 0.01f, 0.01f, 0.85f));
+		dot(3.0f, FLinearColor(1.0f, 0.21f, 0.045f));
+	}
+	return top;
 }

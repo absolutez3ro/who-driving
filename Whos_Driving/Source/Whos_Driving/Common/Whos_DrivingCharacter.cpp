@@ -2,6 +2,7 @@
 
 #include "Whos_DrivingCharacter.h"
 #include "GPlayerCar.h"
+#include "G_Robot_Animation.h"
 #include "GVehicleCombatComponent.h"
 #include "Components/BoxComponent.h"
 #include "Animation/AnimInstance.h"
@@ -161,9 +162,17 @@ void AWhos_DrivingCharacter::DoAim(float yaw, float pitch)
 {
 	if (Cast<AGPlayerCar>(GetAttachParentActor()))
 	{
-		vehicleCameraYaw = FRotator::NormalizeAxis(vehicleCameraYaw + yaw * cameraSensitivity);
-		cameraPitch = FMath::Clamp(cameraPitch + pitch * cameraSensitivity, -maxPitch, maxPitch);
-		cameraRoot->SetRelativeRotation(FRotator(cameraPitch, vehicleCameraYaw, 0.0f));
+		if (bLookingAround)
+		{
+			freeLookOffset.Yaw = FRotator::NormalizeAxis(freeLookOffset.Yaw + yaw * cameraSensitivity);
+			freeLookOffset.Pitch += pitch * cameraSensitivity;
+		}
+		else
+		{
+			vehicleCameraYaw = FRotator::NormalizeAxis(vehicleCameraYaw + yaw * cameraSensitivity);
+			cameraPitch += pitch * cameraSensitivity;
+		}
+		ApplyVehicleLook();
 		return;
 	}
 	const FRotator actorRotation = GetActorRotation();
@@ -177,8 +186,47 @@ void AWhos_DrivingCharacter::DoAim(float yaw, float pitch)
 	cameraRoot->SetRelativeRotation(FRotator(cameraPitch, 0.0f, 0.0f));
 }
 
+void AWhos_DrivingCharacter::ApplyVehicleLook()
+{
+	using Limits = UGRobotAnimationSet;
+	if (combatComponent->robotAnimations && combatComponent->GetSeatIndex() == 0 &&
+		combatComponent->GetWindowAlpha() < Limits::GripChangeAlpha)
+	{
+		vehicleCameraYaw = FMath::Clamp(vehicleCameraYaw, Limits::MinYaw, Limits::MaxYaw);
+		cameraPitch = FMath::Clamp(cameraPitch, Limits::MinPitch, Limits::MaxPitch);
+	}
+	else
+	{
+		cameraPitch = FMath::Clamp(cameraPitch, -maxPitch, maxPitch);
+	}
+	freeLookOffset.Pitch = FMath::Clamp(freeLookOffset.Pitch, double(-maxPitch - cameraPitch), double(maxPitch - cameraPitch));
+	cameraRoot->SetRelativeRotation(GetVehicleAim() + freeLookOffset);
+}
+
+void AWhos_DrivingCharacter::UpdateVehicleLook(bool bFreeLook, float deltaSeconds)
+{
+	if (!Cast<AGPlayerCar>(GetAttachParentActor()))
+	{
+		return;
+	}
+	bLookingAround = bFreeLook;
+	if (!bLookingAround && !freeLookOffset.IsZero())
+	{
+		const double decay = FMath::Exp(-18.0 * deltaSeconds);
+		freeLookOffset *= decay;
+		if (freeLookOffset.IsNearlyZero(0.05))
+		{
+			freeLookOffset = FRotator::ZeroRotator;
+		}
+	}
+	// Reapply limits on returning from the window even without mouse motion.
+	ApplyVehicleLook();
+}
+
 void AWhos_DrivingCharacter::ResetVehicleLook()
 {
+	bLookingAround = false;
+	freeLookOffset = FRotator::ZeroRotator;
 	vehicleCameraYaw = 0.0f;
 	cameraPitch = 0.0f;
 	cameraRoot->SetRelativeRotation(FRotator::ZeroRotator);

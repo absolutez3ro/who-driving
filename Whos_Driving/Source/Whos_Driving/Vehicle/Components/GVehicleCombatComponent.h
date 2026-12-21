@@ -110,6 +110,7 @@ public:
 	{
 		return bAiming;
 	}
+	float GetAimAlpha() const { return FMath::SmoothStep(0.0f, 1.0f, aimProgress); }
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool IsLocallyOwned() const;
 	UFUNCTION(BlueprintPure, Category = "Combat")
@@ -284,5 +285,6 @@ private:
 	FTimerHandle fireTimer;
 	FVector initialCameraLocation;
 	FVector initialFirstPersonLocation;
+	float aimProgress = 0.0f;
 	float initialCameraFov = 90.0f;
 };

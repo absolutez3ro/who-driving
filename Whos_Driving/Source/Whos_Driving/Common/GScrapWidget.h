@@ -13,6 +13,9 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& geometry, float deltaTime) override;
 
+	virtual int32 NativePaint(const FPaintArgs& args, const FGeometry& geometry, const FSlateRect& culling,
+		FSlateWindowElementList& elements, int32 layer, const FWidgetStyle& style, bool enabled) const override;
+
 private:
 	struct FLayer
 	{

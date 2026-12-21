@@ -46,6 +46,12 @@ public:
 
 	void ResetVehicleLook();
 
+	// Free look changes only the local view. The weapon keeps its seat-relative aim.
+	UFUNCTION(BlueprintCallable, Category = "Input")
+	void UpdateVehicleLook(bool bFreeLook, float deltaSeconds);
+
+	FRotator GetVehicleAim() const { return FRotator(cameraPitch, vehicleCameraYaw, 0.0); }
+
 	/** Returns the first person mesh **/
 	USkeletalMeshComponent* GetFirstPersonMesh() const
 	{
@@ -112,6 +118,9 @@ protected:
 
 	float cameraPitch = 0.0f;
 	float vehicleCameraYaw = 0.0f;
+	bool bLookingAround = false;
+	FRotator freeLookOffset = FRotator::ZeroRotator;
+	void ApplyVehicleLook();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UGVehicleCombatComponent> combatComponent;
