@@ -50,7 +50,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Input")
 	void UpdateVehicleLook(bool bFreeLook, float deltaSeconds);
 
-	FRotator GetVehicleAim() const { return FRotator(cameraPitch, vehicleCameraYaw, 0.0); }
+	FRotator GetVehicleAim() const { return FRotator(vehicleAimPitch, vehicleCameraYaw, 0.0); }
 
 	/** Returns the first person mesh **/
 	USkeletalMeshComponent* GetFirstPersonMesh() const
@@ -116,7 +116,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	float maxPitch = 80.0f;
 
+	/** Maximum downward view in the driving pose, in degrees. The gun keeps its authored limit. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "11", ClampMax = "80", Units = "deg"))
+	float driverLookDown = 55.f;
+
 	float cameraPitch = 0.0f;
+	float vehicleAimPitch = 0.0f;
 	float vehicleCameraYaw = 0.0f;
 	bool bLookingAround = false;
 	FRotator freeLookOffset = FRotator::ZeroRotator;

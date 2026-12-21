@@ -1,4 +1,5 @@
 #include "GInteractionFeedback.h"
+#include "GBoxComponent.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
@@ -19,6 +20,8 @@ namespace
 {
 	// Matches the stencil selected by M_InteractionOutline.
 	constexpr int32 interactionStencil = 250;
+	// The hood and bodywork may obscure repair targets from inside the cabin.
+	constexpr int32 repairStencil = 251;
 }
 
 UGInteractionFeedback::UGInteractionFeedback()
@@ -36,7 +39,7 @@ void UGInteractionFeedback::Show(UPrimitiveComponent* mesh, UBoxComponent* inter
 	{
 		mesh = GetOutlineBox(*interactionBox);
 	}
-	SetOutline(mesh);
+	SetOutline(mesh, interactionBox && interactionBox->IsA<UGBoxComponent>());
 	if (!prompt)
 	{
 		CreatePrompt();
@@ -54,6 +57,11 @@ void UGInteractionFeedback::Show(UPrimitiveComponent* mesh, UBoxComponent* inter
 		}
 		prompt->SetVisibility(EVisibility::HitTestInvisible);
 	}
+}
+
+bool UGInteractionFeedback::HasVisiblePrompt() const
+{
+	return prompt && prompt->GetVisibility().IsVisible();
 }
 
 void UGInteractionFeedback::Clear()
@@ -94,9 +102,10 @@ void UGInteractionFeedback::ModifyPostProcess(float deltaTime, float& blendWeigh
 	}
 }
 
-void UGInteractionFeedback::SetOutline(UPrimitiveComponent* mesh)
+void UGInteractionFeedback::SetOutline(UPrimitiveComponent* mesh, bool bRepair)
 {
-	if (outlinedMesh.Get() == mesh)
+	const int32 stencil = bRepair ? repairStencil : interactionStencil;
+	if (outlinedMesh.Get() == mesh && (!mesh || mesh->CustomDepthStencilValue == stencil))
 	{
 		return;
 	}
@@ -110,7 +119,7 @@ void UGInteractionFeedback::SetOutline(UPrimitiveComponent* mesh)
 	{
 		bPreviouslyRenderedCustomDepth = mesh->bRenderCustomDepth;
 		previousStencil = mesh->CustomDepthStencilValue;
-		mesh->SetCustomDepthStencilValue(interactionStencil);
+		mesh->SetCustomDepthStencilValue(stencil);
 		mesh->SetRenderCustomDepth(true);
 	}
 }

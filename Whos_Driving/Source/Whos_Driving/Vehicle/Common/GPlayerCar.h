@@ -126,6 +126,8 @@ public:
 		return ammoBox;
 	}
 
+	USkeletalMeshComponent* GetRepairEngineMesh() const { return repairEngineMesh.Get(); }
+	USkeletalMeshComponent* GetRepairSteeringMesh() const { return repairSteeringMesh.Get(); }
 	UMeshComponent* GetAmmoResupplyMesh() const;
 	FBox GetAmmoResupplyBounds() const;
 
@@ -143,6 +145,7 @@ public:
 	UGVehicleSeatingComponent* GetSeatingComponent() const;
 	
 	UGVehicleModuleComponent* GetModuleComponent() const;
+	const TArray<TObjectPtr<UGBoxComponent>>& GetModuleHitBoxes() const { return moduleHitBoxes; }
 	void ApplyModuleStates();
 
 	UFUNCTION(Exec)
@@ -179,6 +182,12 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> ammoTray;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> repairEngineMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> repairSteeringMesh;
 
 	// Spawns the dashboard damage hologram (AGVehicleHologram). Class and placement are set in the Blueprint.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vehicle|Hologram")
@@ -273,7 +282,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vehicle|Audio", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UGVehicleAudioComponent> vehicleAudio;
 
-	UPROPERTY(EditAnywhere, Category = "Vehicle|Damage")
+	// Derived from the live car. A serialized Blueprint array can omit newer native components.
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UGBoxComponent>> moduleHitBoxes;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vehicle|Damage")

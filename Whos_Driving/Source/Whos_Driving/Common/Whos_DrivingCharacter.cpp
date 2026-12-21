@@ -193,14 +193,19 @@ void AWhos_DrivingCharacter::ApplyVehicleLook()
 		combatComponent->GetWindowAlpha() < Limits::GripChangeAlpha)
 	{
 		vehicleCameraYaw = FMath::Clamp(vehicleCameraYaw, Limits::MinYaw, Limits::MaxYaw);
-		cameraPitch = FMath::Clamp(cameraPitch, Limits::MinPitch, Limits::MaxPitch);
+		// Look down at the damage display without pushing the gun beyond its animation.
+		const float minView = combatComponent->IsAiming() ? Limits::MinPitch
+			: FMath::Min(Limits::MinPitch, -FMath::Min(driverLookDown, maxPitch));
+		cameraPitch = FMath::Clamp(cameraPitch, minView, Limits::MaxPitch);
+		vehicleAimPitch = FMath::Max(cameraPitch, Limits::MinPitch);
 	}
 	else
 	{
 		cameraPitch = FMath::Clamp(cameraPitch, -maxPitch, maxPitch);
+		vehicleAimPitch = cameraPitch;
 	}
 	freeLookOffset.Pitch = FMath::Clamp(freeLookOffset.Pitch, double(-maxPitch - cameraPitch), double(maxPitch - cameraPitch));
-	cameraRoot->SetRelativeRotation(GetVehicleAim() + freeLookOffset);
+	cameraRoot->SetRelativeRotation(FRotator(cameraPitch, vehicleCameraYaw, 0.0) + freeLookOffset);
 }
 
 void AWhos_DrivingCharacter::UpdateVehicleLook(bool bFreeLook, float deltaSeconds)
@@ -228,6 +233,7 @@ void AWhos_DrivingCharacter::ResetVehicleLook()
 	bLookingAround = false;
 	freeLookOffset = FRotator::ZeroRotator;
 	vehicleCameraYaw = 0.0f;
+	vehicleAimPitch = 0.0f;
 	cameraPitch = 0.0f;
 	cameraRoot->SetRelativeRotation(FRotator::ZeroRotator);
 }
