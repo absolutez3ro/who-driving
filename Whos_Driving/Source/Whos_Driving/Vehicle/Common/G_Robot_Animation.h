@@ -71,6 +71,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
 	FTransform driverGrip;
 
+	static constexpr float GripChangeAlpha = 0.15f;
 	bool CanDrive(const USkeleton* skeleton) const;
 	const FGRobotSeatClips* FindSeat(int32 seatIndex) const;
 	UAnimSequence* FindClip(int32 sourceSeat, int32 targetSeat) const;

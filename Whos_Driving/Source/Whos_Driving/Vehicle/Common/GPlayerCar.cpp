@@ -4,7 +4,6 @@
 #include "GPlayerCar.h"
 #include "GVehicleHologram.h"
 #include "GSteeringWheelAnimInstance.h"
-#include "Engine/SkeletalMesh.h"
 #include "Vehicle/ArcadePhysics/GArcadeVehicleComponent.h"
 #include "GVehicleAudioComponent.h"
 #include "GVehicleSeatComponent.h"
@@ -512,9 +511,8 @@ void AGPlayerCar::BeginPlay()
 			ammoTrayClosedLocation = mesh->GetRelativeLocation();
 			ammoBox->SetHiddenInGame(true);
 		}
-		else if (const USkeletalMesh* part = mesh->GetSkeletalMeshAsset();
-			part && (mesh->GetFName() == TEXT("partSteeringWheel") || part->GetFName() == TEXT("SK_MC4_gas") ||
-				part->GetFName() == TEXT("SK_MC4_brake")))
+		else if (mesh->GetSkeletalMeshAsset() && (mesh->GetFName() == TEXT("partSteeringWheel") ||
+			mesh->GetFName() == TEXT("partAcceleratorPedal") || mesh->GetFName() == TEXT("partBrakePedal")))
 		{
 			// These three modular controls use the same smoothed inputs as the driver.
 			mesh->SetLeaderPoseComponent(nullptr, true);

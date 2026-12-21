@@ -161,7 +161,7 @@ FName AGVehicleWeapon::GetGripSocket() const
 	const AWhos_DrivingCharacter* character = GetCharacter();
 	const auto* combat = character ? character->GetCombatComponent() : nullptr;
 	if (definition->bUsableByDriverInCabin && combat && combat->robotAnimations &&
-		combat->GetSeatIndex() == 0 && combat->GetWindowAlpha() < 0.15f)
+		combat->GetSeatIndex() == 0 && combat->GetWindowAlpha() < UGRobotAnimationSet::GripChangeAlpha)
 	{
 		const auto* mesh = character->GetWeaponAttachMesh(false, TEXT("waist_tip"))->GetSkeletalMeshAsset();
 		if (mesh && combat->robotAnimations->CanDrive(mesh->GetSkeleton()))

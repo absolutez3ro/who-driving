@@ -68,6 +68,7 @@ struct FGRobotArm
 	FVector hand = FVector::ZeroVector;
 	FQuat rotation = FQuat::Identity;
 	float weight = 0.0f;
+	bool robotSpace = false;
 };
 
 FCompactPoseBoneIndex FindBone(const FBoneContainer& bones, FName name)
@@ -215,7 +216,8 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 	{
 		const float now = combat->GetServerTime();
 		const auto* gun = weapon->GetThirdPersonMesh();
-		leftGrip = gun->GetAttachSocketName() == TEXT("hand_l");
+		leftGrip = driving && seat == 0 && window < UGRobotAnimationSet::GripChangeAlpha &&
+			weapon->GetDefinition()->bUsableByDriverInCabin;
 		const float elapsed = now - combat->GetCosmeticShotTime();
 		const float ready = 1.0f - FMath::SmoothStep(0.0f, 0.12f, window) + outside;
 		if (elapsed >= 0.0f && elapsed < 0.19f)
@@ -242,6 +244,16 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 			ready * FMath::Lerp(combatPose->leftHandIkAlpha, 1.0f, reload)};
 		rightArm = {combatPose->rightElbowLocation, combatPose->rightHandLocation, combatPose->rightHandRotation.Quaternion(),
 			ready * FMath::Lerp(combatPose->handIkAlpha, 1.0f, reload)};
+		if (weapon && weapon->GetDefinition() && rightArm.weight > 0.0f)
+		{
+			// Solve against the visible skeleton's own socket, not the hidden donor wrist.
+			const auto* definition = weapon->GetDefinition();
+			const FQuat socket = robot->GetSocketTransform(definition->GripSocket, RTS_ParentBoneSpace).GetRotation();
+			const FQuat grip = socket * definition->GripOffset.GetRotation();
+			rightArm.rotation = robot->GetComponentQuat().Inverse() * combat->GetAimRotation().Quaternion() *
+				definition->MeshForwardRotation.Quaternion() * grip.Inverse();
+			rightArm.robotSpace = true;
+		}
 	}
 	if (target != INDEX_NONE)
 	{
@@ -313,7 +325,7 @@ void FGRobotAnimationProxy::ApplyArm(FCSPose<FCompactPose>& pose, const FGRobotA
 	{
 		return;
 	}
-	wrist.SetRotation(FQuat::Slerp(wrist.GetRotation(), target.rotation * basisOffsets[index], target.weight));
+	wrist.SetRotation(FQuat::Slerp(wrist.GetRotation(), target.robotSpace ? target.rotation : target.rotation * basisOffsets[index], target.weight));
 	pose.SetComponentSpaceTransform(shoulder, upper);
 	pose.SetComponentSpaceTransform(elbow, lower);
 	pose.SetComponentSpaceTransform(hand, wrist);
@@ -386,34 +398,48 @@ void FGRobotAnimationProxy::BlendDriving(FPoseContext& output) const
 			joint.SetRotation((joint.GetRotation() * delta).GetNormalized());
 			joint.AddToTranslation(pitch.Pose[bone].GetLocation() - stop.Pose[bone].GetLocation());
 		}
-		output.Pose[bone].BlendWith(joint, driveWeight);
+		wheel.Pose[bone] = joint;
+	}
+
+	// Local-space pitch and yaw do not commute. Restore the common sight line
+	// after combining the arm, head and steering motion, preserving the baked cant.
+	FCSPose<FCompactPose> combined, neutral;
+	combined.InitPose(wheel.Pose);
+	neutral.InitPose(stop.Pose);
+	const FQuat look = FRotator(vertical, horizontal + 90.0, 0.0).Quaternion() *
+		FQuat(FVector::UpVector, -HALF_PI);
+	for (FName name : {FName(TEXT("hand_l")), FName(TEXT("head"))})
+	{
+		const auto bone = FindBone(bones, name);
+		if (!bone.IsValid())
+		{
+			continue;
+		}
+		FTransform joint = combined.GetComponentSpaceTransform(bone);
+		joint.SetRotation((look * neutral.GetComponentSpaceTransform(bone).GetRotation()).GetNormalized());
+		if (name == TEXT("hand_l") && steer < 0.5f)
+		{
+			// Clear the steering hand as it crosses the top of the rim on a left turn.
+			const float reach = FMath::Square(1.0f - 2.0f * steer) * FMath::SmoothStep(-26.0f, 10.0f, horizontal);
+			const FVector clearance(0.0, 3.2 * reach, 11.0 * reach * (1.0f - FMath::SmoothStep(33.0f, 70.0f, horizontal)));
+			const FVector pole = combined.GetComponentSpaceTransform(bones.GetParentBoneIndex(bone)).GetLocation();
+			ApplyArm(combined, {pole, joint.GetLocation() + clearance, joint.GetRotation(), 1.0f, true}, name);
+		}
+		else
+		{
+			combined.SetComponentSpaceTransform(bone, joint);
+		}
+	}
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPosesSafe(combined, wheel.Pose);
+	for (const auto bone : output.Pose.ForEachBoneIndex())
+	{
+		output.Pose[bone].BlendWith(wheel.Pose[bone], driveWeight);
 	}
 }
 
 void FGRobotAnimationProxy::AnimateWeapon(FCSPose<FCompactPose>& pose) const
 {
 	const FBoneContainer& bones = GetRequiredBones();
-	const auto moveHand = [&](FName name, const FVector& goal, const FQuat& rotation, float weight)
-	{
-		const auto hand = FindBone(bones, name);
-		if (!hand.IsValid())
-		{
-			return;
-		}
-		const auto elbow = bones.GetParentBoneIndex(hand);
-		const auto shoulder = bones.GetParentBoneIndex(elbow);
-		FTransform upper = pose.GetComponentSpaceTransform(shoulder);
-		FTransform lower = pose.GetComponentSpaceTransform(elbow);
-		FTransform wrist = pose.GetComponentSpaceTransform(hand);
-		const FVector pole = lower.GetLocation() - FVector::UpVector * 4.0;
-		AnimationCore::SolveTwoBoneIK(upper, lower, wrist, pole,
-			FMath::Lerp(wrist.GetLocation(), goal, weight), false, 1.0, 1.0);
-		wrist.SetRotation(FQuat::Slerp(wrist.GetRotation(), rotation, weight));
-		pose.SetComponentSpaceTransform(shoulder, upper);
-		pose.SetComponentSpaceTransform(elbow, lower);
-		pose.SetComponentSpaceTransform(hand, wrist);
-	};
-
 	const FName name = leftGrip ? TEXT("hand_l") : TEXT("hand_r");
 	const auto hand = FindBone(bones, name);
 	if (!hand.IsValid())
@@ -425,12 +451,15 @@ void FGRobotAnimationProxy::AnimateWeapon(FCSPose<FCompactPose>& pose) const
 	const FVector pull = sight.RotateVector(FVector(-3.0 * kick - 12.0 * reload, (leftGrip ? 5.0 : -5.0) * reload,
 		1.0 * kick - 6.0 * reload));
 	const FQuat turn = FRotator(8.0 * kick + 18.0 * reload, 0.0, (leftGrip ? -32.0 : 32.0) * reload).Quaternion();
-	moveHand(name, grip.GetLocation() + pull, sight * turn * sight.Inverse() * grip.GetRotation(), 1.0f);
+	const FVector pole = pose.GetComponentSpaceTransform(bones.GetParentBoneIndex(hand)).GetLocation();
+	const FQuat orientation = (sight * turn * sight.Inverse() * grip.GetRotation()).GetNormalized();
+	ApplyArm(pose, {pole, grip.GetLocation() + pull, orientation, 1.0f, true}, name);
 	if (!leftGrip && reload > 0.0f)
 	{
 		// Follow the animated magazine without moving the steering hand on driver reloads.
 		const FTransform mag = magazineInHand * pose.GetComponentSpaceTransform(hand);
-		moveHand(TEXT("hand_l"), mag.TransformPosition(FVector(5.0, -6.0, -4.0)), leftArm.rotation, reload);
+		ApplyArm(pose, {leftArm.elbow, mag.TransformPosition(FVector(5.0, -6.0, -4.0)), leftArm.rotation, reload},
+			TEXT("hand_l"));
 	}
 }
 
