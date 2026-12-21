@@ -1356,6 +1356,173 @@
       ]
     },
     {
+      "Namespace": "DrivingLessons",
+      "Children": [
+        {
+          "Source": {
+            "Text": "Eliminate the enemy."
+          },
+          "Translation": {
+            "Text": "Убейте врага"
+          },
+          "Key": "53881EF0D0925AE585256373BA60A03F"
+        },
+        {
+          "Source": {
+            "Text": "If you drop below the minimum speed, you will explode."
+          },
+          "Translation": {
+            "Text": "Если скорость падает ниже определённого значения, то вы взорвётесь"
+          },
+          "Key": "5A36FEE149885F9AAAB9EFBD26A73906"
+        },
+        {
+          "Source": {
+            "Text": "Leaning out gives you a better view but leaves you exposed."
+          },
+          "Translation": {
+            "Text": "При выглядывании из окна открывается хороший обзор, но вы становитесь уязвимым"
+          },
+          "Key": "6710DA645DD65DD0891BC5DD10058FBB"
+        },
+        {
+          "Source": {
+            "Text": "Move to the back seat and refill your rifle ammo."
+          },
+          "Translation": {
+            "Text": "Пересядьте на заднее сиденье и пополните боеприпасы автомата"
+          },
+          "Key": "861D94F225665D7BA351EC6053A7BF33"
+        },
+        {
+          "Source": {
+            "Text": "Press 1 to equip your rifle."
+          },
+          "Translation": {
+            "Text": "Нажмите \"1\", чтобы достать автомат"
+          },
+          "Key": "871F6AD9FEFA59C6A2F14CFA430BF215"
+        },
+        {
+          "Source": {
+            "Text": "Press F to change seats."
+          },
+          "Translation": {
+            "Text": "Нажмите F, чтобы пересесть"
+          },
+          "Key": "F4A9CE8E4C0B5598920BB6ACB3956C70"
+        },
+        {
+          "Source": {
+            "Text": "Press Space to lean out of the window."
+          },
+          "Translation": {
+            "Text": "Нажмите Space, чтобы высунуться из окна"
+          },
+          "Key": "ADFBC72B6A385A6881F16D006892A9A7"
+        },
+        {
+          "Source": {
+            "Text": "Reach the checkpoint."
+          },
+          "Translation": {
+            "Text": "Доедьте до контрольной точки"
+          },
+          "Key": "EB5D3FBF85DB51EC89FEA98B18739E4C"
+        },
+        {
+          "Source": {
+            "Text": "Reach the finish line."
+          },
+          "Translation": {
+            "Text": "Доедьте до финиша"
+          },
+          "Key": "045B538F1E2F596A8D549B7E74F52713"
+        },
+        {
+          "Source": {
+            "Text": "Repair the door."
+          },
+          "Translation": {
+            "Text": "Почини дверь"
+          },
+          "Key": "6E8F670017045C4E905A3AD9B3BC6A52"
+        },
+        {
+          "Source": {
+            "Text": "Repair the engine from the front seats and the electronics from the back."
+          },
+          "Translation": {
+            "Text": "Двигатель можно починить с передних сидений, а электронику - с задних"
+          },
+          "Key": "6495925F10C75F5E892DEBB714E8B5BA"
+        },
+        {
+          "Source": {
+            "Text": "Repair the steering wheel from the driver’s seat."
+          },
+          "Translation": {
+            "Text": "Руль можно починить только с водительского сиденья"
+          },
+          "Key": "EAF2A76F7E515B62B2981C72269407BB"
+        },
+        {
+          "Source": {
+            "Text": "Repair wheels and doors from the same side of the car."
+          },
+          "Translation": {
+            "Text": "Колёса и двери можно починить с соответствующей стороны"
+          },
+          "Key": "D073B3824C4051C895E64EC9F8608A89"
+        },
+        {
+          "Source": {
+            "Text": "Repairs"
+          },
+          "Translation": {
+            "Text": "Починка"
+          },
+          "Key": "3BB26B4038445901BE676A00E363748B"
+        },
+        {
+          "Source": {
+            "Text": "Start the next run."
+          },
+          "Translation": {
+            "Text": "Начни следующий заезд"
+          },
+          "Key": "E3AEEF5241C95A2E8D2CF5334AAC0E20"
+        },
+        {
+          "Source": {
+            "Text": "The car has an engine, a steering wheel, wheels, doors and electronics."
+          },
+          "Translation": {
+            "Text": "У машины есть двигатель, руль, колёса, двери и электроника"
+          },
+          "Key": "2A69F64AFC735FD58B1150EFA76D54CC"
+        },
+        {
+          "Source": {
+            "Text": "Upgrades"
+          },
+          "Translation": {
+            "Text": "Апгрейды"
+          },
+          "Key": "C395D08F995059B781E808EB86A527C4"
+        },
+        {
+          "Source": {
+            "Text": "Use WASD to drive."
+          },
+          "Translation": {
+            "Text": "Управление машиной - WASD"
+          },
+          "Key": "5BF54BBC3DD7596FB94345BE9582A189"
+        }
+      ]
+    },
+    {
       "Namespace": "DrivingUI",
       "Children": [
         {
