@@ -1,4 +1,6 @@
 #include "GVehicleWeapon.h"
+#include "G_Robot_Animation.h"
+#include "Engine/SkeletalMesh.h"
 #include "GVehicleCombatComponent.h"
 #include "Whos_DrivingCharacter.h"
 #include "Camera/CameraComponent.h"
@@ -154,6 +156,22 @@ void AGVehicleWeapon::ConfigureMeshes()
 	OnRep_Reload();
 }
 
+FName AGVehicleWeapon::GetGripSocket() const
+{
+	const AWhos_DrivingCharacter* character = GetCharacter();
+	const auto* combat = character ? character->GetCombatComponent() : nullptr;
+	if (definition->bUsableByDriverInCabin && combat && combat->robotAnimations &&
+		combat->GetSeatIndex() == 0 && combat->GetWindowAlpha() < 0.15f)
+	{
+		const auto* mesh = character->GetWeaponAttachMesh(false, TEXT("waist_tip"))->GetSkeletalMeshAsset();
+		if (mesh && combat->robotAnimations->CanDrive(mesh->GetSkeleton()))
+		{
+			return TEXT("hand_l");
+		}
+	}
+	return definition->GripSocket;
+}
+
 void AGVehicleWeapon::AttachMeshes()
 {
 	AWhos_DrivingCharacter* character = GetCharacter();
@@ -162,14 +180,15 @@ void AGVehicleWeapon::AttachMeshes()
 		return;
 	}
 	AttachToActor(character, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-	GetFirstPersonMesh()->AttachToComponent(character->GetWeaponAttachMesh(true, definition->GripSocket),
-											FAttachmentTransformRules::SnapToTargetNotIncludingScale,
-											definition->GripSocket);
-	GetThirdPersonMesh()->AttachToComponent(character->GetWeaponAttachMesh(false, definition->GripSocket),
-											FAttachmentTransformRules::SnapToTargetNotIncludingScale,
-											definition->GripSocket);
-	GetFirstPersonMesh()->SetRelativeTransform(definition->GripOffset);
-	GetThirdPersonMesh()->SetRelativeTransform(definition->GripOffset);
+	const FName socket = GetGripSocket();
+	const FTransform& offset = socket == TEXT("hand_l") ? character->GetCombatComponent()->robotAnimations->driverGrip
+														: definition->GripOffset;
+	for (auto* mesh : {GetFirstPersonMesh(), GetThirdPersonMesh()})
+	{
+		mesh->AttachToComponent(character->GetWeaponAttachMesh(mesh == GetFirstPersonMesh(), socket),
+								FAttachmentTransformRules::SnapToTargetNotIncludingScale, socket);
+		mesh->SetRelativeTransform(offset);
+	}
 }
 
 void AGVehicleWeapon::OnRep_Definition()
@@ -312,6 +331,14 @@ void AGVehicleWeapon::OnRep_Reload()
 		if (bReloading && sequence)
 		{
 			mesh->PlayAnimation(sequence, false);
+			mesh->Stop(); // Tick samples the replicated reload clock, including for late joiners.
+		}
+		else if (definition->WeaponFire)
+		{
+			// The M8 reference pose faces backwards. Rest on the last frame of the shot.
+			mesh->PlayAnimation(definition->WeaponFire, false);
+			mesh->Stop();
+			mesh->SetPosition(definition->WeaponFire->GetPlayLength(), false);
 		}
 	}
 	if (!bReloading)
@@ -365,6 +392,13 @@ void AGVehicleWeapon::SetMagazineInHand(bool bInHand, bool bLeftHand, bool bFirs
 	{
 		const AWhos_DrivingCharacter* character = GetCharacter();
 		if (!character)
+		{
+			return;
+		}
+		// The M8 Mag track already extracts and inserts the magazine. Reparenting it
+		// to the hidden donor's notify sockets would teleport it on the robot.
+		if (character->GetCombatComponent()->robotAnimations &&
+			character->GetWeaponAttachMesh(false, TEXT("waist_tip")) != character->GetMesh())
 		{
 			return;
 		}
@@ -429,9 +463,14 @@ void AGVehicleWeapon::Tick(float deltaSeconds)
 		}
 	}
 	// Owner/definition replication can arrive in either order, including during late join.
-	if (bEquipped && definition && GetCharacter() &&
-		GetFirstPersonMesh()->GetAttachParent() != GetCharacter()->GetWeaponAttachMesh(true, definition->GripSocket))
+	if (bEquipped && definition && GetCharacter())
 	{
-		AttachMeshes();
+		const FName socket = GetGripSocket();
+		if (GetFirstPersonMesh()->GetAttachSocketName() != socket ||
+			GetFirstPersonMesh()->GetAttachParent() != GetCharacter()->GetWeaponAttachMesh(true, socket) ||
+			GetThirdPersonMesh()->GetAttachParent() != GetCharacter()->GetWeaponAttachMesh(false, socket))
+		{
+			AttachMeshes();
+		}
 	}
 }

@@ -6,6 +6,7 @@
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Vehicle/ArcadePhysics/GArcadeVehicleTypes.h"
 #include "GVehicleModule.h"
+#include "GameFramework/Controller.h"
 #include "GVehicleMovementComponent.generated.h"
 
 class UGCarDataAsset;
@@ -22,6 +23,23 @@ public:
 	void SubscribeOnDelegates();
 	bool UsesArcadePhysics() const;
 	float GetAppliedThrottle() const { return ThrottleInput; }
+	FVector2D GetPedalInput() const
+	{
+		if (!GetController())
+		{
+			return FVector2D::ZeroVector;
+		}
+		if (bWindowDrivingLocked)
+		{
+			return FVector2D(windowThrottle, 0.0);
+		}
+		if (GetController()->IsLocalController())
+		{
+			return FVector2D(RawThrottleInput, RawBrakeInput);
+		}
+		return UsesArcadePhysics() ? FVector2D(remoteArcadeInput.throttle, remoteArcadeInput.brake)
+								   : FVector2D(ThrottleInput, BrakeInput);
+	}
 	FGArcadeVehicleInput ReadArcadeInput(float deltaTime);
 	void SetUpgradeLevels(int32 accelerationLevel, int32 maxSpeedLevel);
 	float GetArcadeTorqueMultiplier() const;

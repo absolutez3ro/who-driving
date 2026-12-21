@@ -51,6 +51,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TMap<EGVehicleSeat, FGRobotSeatClips> seats;
 
+	// Normalized control clips. Steering and look have their neutral pose at 50%.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	TObjectPtr<UAnimSequence> driveSteer;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	TObjectPtr<UAnimSequence> driveThrottle;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	TObjectPtr<UAnimSequence> driveBrake;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	TObjectPtr<UAnimSequence> driveLookYaw;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	TObjectPtr<UAnimSequence> driveLookPitch;
+
+	// Pistol transform relative to hand_l in the authored driving pose.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Driving")
+	FTransform driverGrip;
+
+	bool CanDrive(const USkeleton* skeleton) const;
 	const FGRobotSeatClips* FindSeat(int32 seatIndex) const;
 	UAnimSequence* FindClip(int32 sourceSeat, int32 targetSeat) const;
 };

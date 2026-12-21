@@ -4,6 +4,7 @@
 #include "GPlayerCar.h"
 #include "GVehicleHologram.h"
 #include "GSteeringWheelAnimInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "Vehicle/ArcadePhysics/GArcadeVehicleComponent.h"
 #include "GVehicleAudioComponent.h"
 #include "GVehicleSeatComponent.h"
@@ -337,6 +338,8 @@ void AGPlayerCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AGPlayerCar, currentCarHealth);
 	DOREPLIFETIME(AGPlayerCar, moduleStates);
 	DOREPLIFETIME(AGPlayerCar, steeringWheelAngle);
+	DOREPLIFETIME(AGPlayerCar, acceleratorTravel);
+	DOREPLIFETIME(AGPlayerCar, brakeTravel);
 }
 
 FGVehicleModuleState AGPlayerCar::GetModuleDamageState(const FName& moduleId) const
@@ -509,9 +512,11 @@ void AGPlayerCar::BeginPlay()
 			ammoTrayClosedLocation = mesh->GetRelativeLocation();
 			ammoBox->SetHiddenInGame(true);
 		}
-		else if (mesh->GetFName() == TEXT("partSteeringWheel") && mesh->GetBoneIndex(UGSteeringWheelAnimInstance::SteeringBoneName) != INDEX_NONE)
+		else if (const USkeletalMesh* part = mesh->GetSkeletalMeshAsset();
+			part && (mesh->GetFName() == TEXT("partSteeringWheel") || part->GetFName() == TEXT("SK_MC4_gas") ||
+				part->GetFName() == TEXT("SK_MC4_brake")))
 		{
-			// The other modular parts still follow the chassis pose. The wheel has its own animated joint.
+			// These three modular controls use the same smoothed inputs as the driver.
 			mesh->SetLeaderPoseComponent(nullptr, true);
 			mesh->SetAnimInstanceClass(UGSteeringWheelAnimInstance::StaticClass());
 		}
@@ -576,8 +581,11 @@ void AGPlayerCar::Tick(float deltaSeconds)
 	Super::Tick(deltaSeconds);
 	if (HasAuthority())
 	{
-		UpdateSteeringWheelAngle();
+		UpdateCabinControls();
 	}
+	visualWheelAngle = FMath::FInterpTo(visualWheelAngle, float(steeringWheelAngle), deltaSeconds, 18.0f);
+	visualThrottle = FMath::FInterpTo(visualThrottle, acceleratorTravel / 255.0f, deltaSeconds, 14.0f);
+	visualBrake = FMath::FInterpTo(visualBrake, brakeTravel / 255.0f, deltaSeconds, 14.0f);
 	const double absRoll = FMath::Abs(GetActorRotation().Roll);
 	if (absRoll > 60.0f)
 	{
@@ -646,7 +654,7 @@ void AGPlayerCar::Tick(float deltaSeconds)
 	}
 }
 
-void AGPlayerCar::UpdateSteeringWheelAngle()
+void AGPlayerCar::UpdateCabinControls()
 {
 	float roadWheelAngle = 0.0f;
 	if (arcadeSteeringSource && arcadeSteeringSource->UsesPlayerCarControls())
@@ -658,7 +666,13 @@ void AGPlayerCar::UpdateSteeringWheelAngle()
 	{
 		roadWheelAngle = movement->Wheels[0]->GetSteerAngle();
 	}
-	steeringWheelAngle = static_cast<int16>(FMath::RoundToInt(roadWheelAngle * steeringWheelRatio));
+	// Limit only the visible wheel to the authored one-handed reach.
+	const float angle = FMath::Clamp(roadWheelAngle * steeringWheelRatio, -MaxWheelTravel, MaxWheelTravel);
+	steeringWheelAngle = static_cast<int16>(FMath::RoundToInt(angle));
+	const auto* controls = Cast<UGVehicleMovementComponent>(GetVehicleMovementComponent());
+	const FVector2D pedals = controls ? controls->GetPedalInput() : FVector2D::ZeroVector;
+	acceleratorTravel = FMath::RoundToInt(FMath::Clamp(pedals.X, 0.0, 1.0) * 255.0);
+	brakeTravel = FMath::RoundToInt(FMath::Clamp(pedals.Y, 0.0, 1.0) * 255.0);
 }
 
 void AGPlayerCar::LoadCarData()

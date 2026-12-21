@@ -131,6 +131,7 @@ protected:
 private:
 	void ConfigureMeshes();
 	void AttachMeshes();
+	FName GetGripSocket() const;
 	void FinishReload();
 	void NotifyStateChanged();
 	AWhos_DrivingCharacter* GetCharacter() const;

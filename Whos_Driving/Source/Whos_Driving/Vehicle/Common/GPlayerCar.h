@@ -109,7 +109,10 @@ public:
 
 	void PublishModuleStates();
 	bool TryApplyFlipInput(float steering);
-	float GetSteeringWheelAngle() const { return steeringWheelAngle; }
+	static constexpr float MaxWheelTravel = 61.0f;
+	float GetSteeringWheelAngle() const { return visualWheelAngle; }
+	float GetAcceleratorTravel() const { return visualThrottle; }
+	float GetBrakeTravel() const { return visualBrake; }
 	float GetSpeed();
 
 	UFUNCTION(BlueprintPure, Category = "Vehicle|Radio")
@@ -188,13 +191,23 @@ protected:
 
 	void ApplyWheelVisual(int32 wheelIndex, bool bDestroyed);
 	void UpdateHologram(AActor* childActor);
-	void UpdateSteeringWheelAngle();
+	void UpdateCabinControls();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGArcadeVehicleComponent> arcadeSteeringSource;
 
 	UPROPERTY(Replicated)
 	int16 steeringWheelAngle = 0;
+
+	UPROPERTY(Replicated)
+	uint8 acceleratorTravel = 0;
+
+	UPROPERTY(Replicated)
+	uint8 brakeTravel = 0;
+
+	float visualWheelAngle = 0.0f;
+	float visualThrottle = 0.0f;
+	float visualBrake = 0.0f;
 
 	UFUNCTION()
 	void OnRep_ModuleStates();
