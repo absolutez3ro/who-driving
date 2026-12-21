@@ -170,7 +170,7 @@ void UGSaveFileManager::SetMusicVolume(float newMusicVolume)
 	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
 	if (GI)
 	{
-		gameSettings->masterVolume = newMusicVolume;
+		gameSettings->musicVolume = newMusicVolume;
 		GI->GetAudioManager()->SetMusicVolume(newMusicVolume);
 	}
 	SaveGameSettingsData();
@@ -180,7 +180,7 @@ void UGSaveFileManager::SetSFXVolume(float newSFXVolume)
 	UGGIWhosDriving* GI = Cast<UGGIWhosDriving>(GetGameInstance());
 	if (GI)
 	{
-		gameSettings->masterVolume = newSFXVolume;
+		gameSettings->sfxVolume = newSFXVolume;
 		GI->GetAudioManager()->SetSFXVolume(newSFXVolume);
 	}
 	SaveGameSettingsData();

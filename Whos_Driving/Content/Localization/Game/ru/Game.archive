@@ -1,0 +1,1129 @@
+{
+  "FormatVersion": 2,
+  "Namespace": "",
+  "Children": [
+    {
+      "Source": {
+        "Text": "$-1"
+      },
+      "Translation": {
+        "Text": "$-1"
+      },
+      "Key": "1A450DA0405293BD0146A89122F79FB0"
+    },
+    {
+      "Source": {
+        "Text": "0.4"
+      },
+      "Translation": {
+        "Text": "0.4"
+      },
+      "Key": "2A01E65C4692CA971802EC8267E1DE72"
+    },
+    {
+      "Source": {
+        "Text": "0.4"
+      },
+      "Translation": {
+        "Text": "0.4"
+      },
+      "Key": "E29E234047AEF9535189DC9907618EDC"
+    },
+    {
+      "Source": {
+        "Text": "15/200"
+      },
+      "Translation": {
+        "Text": "15/200"
+      },
+      "Key": "326CDE9F43F94FB5BA3A90AB31E00FB9"
+    },
+    {
+      "Source": {
+        "Text": "<"
+      },
+      "Translation": {
+        "Text": "<"
+      },
+      "Key": "0832159949C2E99A49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "<"
+      },
+      "Translation": {
+        "Text": "<"
+      },
+      "Key": "0832159954CA366049C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "<"
+      },
+      "Translation": {
+        "Text": "<"
+      },
+      "Key": "9080C66C4ABB9F1A5ECD86A61300FA4B"
+    },
+    {
+      "Source": {
+        "Text": ">"
+      },
+      "Translation": {
+        "Text": ">"
+      },
+      "Key": "08321599B95EF0C149C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": ">"
+      },
+      "Translation": {
+        "Text": ">"
+      },
+      "Key": "08321599ECBD4F6D49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": ">"
+      },
+      "Translation": {
+        "Text": ">"
+      },
+      "Key": "FD907E5B4DAAF63E0F61ABBF749D8FA1"
+    },
+    {
+      "Source": {
+        "Text": "AUDIO"
+      },
+      "Translation": {
+        "Text": "ЗВУК"
+      },
+      "Key": "3CEDB9044A6E80E89B9F2FA91E973407"
+    },
+    {
+      "Source": {
+        "Text": "AUDIO"
+      },
+      "Translation": {
+        "Text": "ЗВУК"
+      },
+      "Key": "BC3CD108419E01E36A495CA431C35B6E"
+    },
+    {
+      "Source": {
+        "Text": "BACK"
+      },
+      "Translation": {
+        "Text": "НАЗАД"
+      },
+      "Key": "32AE63CD4D65A7123E0E6F84D818FA47"
+    },
+    {
+      "Source": {
+        "Text": "BACK"
+      },
+      "Translation": {
+        "Text": "НАЗАД"
+      },
+      "Key": "7BB72F5946460D05A8CB04ABDBF0285B"
+    },
+    {
+      "Source": {
+        "Text": "BACK"
+      },
+      "Translation": {
+        "Text": "НАЗАД"
+      },
+      "Key": "B09C275D44C4889234B947AB26B758D8"
+    },
+    {
+      "Source": {
+        "Text": "BACK"
+      },
+      "Translation": {
+        "Text": "НАЗАД"
+      },
+      "Key": "C72C7E574364CDC96701C1A8D0707818"
+    },
+    {
+      "Source": {
+        "Text": "BACK"
+      },
+      "Translation": {
+        "Text": "НАЗАД"
+      },
+      "Key": "F3C2D4E648FB15E2CEA53EAE68B248E6"
+    },
+    {
+      "Source": {
+        "Text": "CALLSIGN"
+      },
+      "Translation": {
+        "Text": "ПОЗЫВНОЙ"
+      },
+      "Key": "7D91CDAB4142ACC4E777A88850A3897A"
+    },
+    {
+      "Source": {
+        "Text": "CALLSIGN"
+      },
+      "Translation": {
+        "Text": "ПОЗЫВНОЙ"
+      },
+      "Key": "FC7C4132EA7FCC0549C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "CANCEL"
+      },
+      "Translation": {
+        "Text": "ОТМЕНА"
+      },
+      "Key": "7B6695B045C89598D0B26181F6CB0E93"
+    },
+    {
+      "Source": {
+        "Text": "CAR UPGRADES"
+      },
+      "Translation": {
+        "Text": "МАШИНА"
+      },
+      "Key": "AA5FC27044230FA53EF006B8BF904864"
+    },
+    {
+      "Source": {
+        "Text": "CO-OP"
+      },
+      "Translation": {
+        "Text": "ВДВОЁМ"
+      },
+      "Key": "BDE19CA544CDDA028B8AF79CC8328AED"
+    },
+    {
+      "Source": {
+        "Text": "CONTROLS"
+      },
+      "Translation": {
+        "Text": "УПРАВЛЕНИЕ"
+      },
+      "Key": "9E144B7C42F170B5CCB98EBFA5D4EE8D"
+    },
+    {
+      "Source": {
+        "Text": "CONTROLS"
+      },
+      "Translation": {
+        "Text": "УПРАВЛЕНИЕ"
+      },
+      "Key": "FBDC7E954A51D2285E1F1EAA6F92EE3C"
+    },
+    {
+      "Source": {
+        "Text": "DISPLAY MODE"
+      },
+      "Translation": {
+        "Text": "РЕЖИМ ЭКРАНА"
+      },
+      "Key": "3CA7B2814E01FB42B1F383AAC5BAA1E2"
+    },
+    {
+      "Source": {
+        "Text": "EFFECTS"
+      },
+      "Translation": {
+        "Text": "ЭФФЕКТЫ"
+      },
+      "Key": "F2F4B4F349F71FF04E63D5B09E90E89B"
+    },
+    {
+      "Source": {
+        "Text": "ESCAPED"
+      },
+      "Translation": {
+        "Text": "ОТОРВАЛИСЬ!"
+      },
+      "Key": "5D189875402F7B97966D42BEF7C1EDE7"
+    },
+    {
+      "Source": {
+        "Text": "Enemy kills: {Value} (+{Money}$)"
+      },
+      "Translation": {
+        "Text": "Врагов уничтожено   {Value}   (+{Money}$)"
+      },
+      "Key": "4243DCED4918870F41D2B4B5660AA1A1"
+    },
+    {
+      "Source": {
+        "Text": "Extreme"
+      },
+      "Translation": {
+        "Text": "Экстремальное"
+      },
+      "Key": "5622C00F40476817F1A187AF5E833D16"
+    },
+    {
+      "Source": {
+        "Text": "FAILURE"
+      },
+      "Translation": {
+        "Text": "НЕУДАЧА"
+      },
+      "Key": "4045C0404EB21D50A29CFFA3833B49C2"
+    },
+    {
+      "Source": {
+        "Text": "FullScreen"
+      },
+      "Translation": {
+        "Text": "Полный экран"
+      },
+      "Key": "9ADE8CC2405F8F4C234679ABFF806BF7"
+    },
+    {
+      "Source": {
+        "Text": "GARAGE"
+      },
+      "Translation": {
+        "Text": "В ГАРАЖ"
+      },
+      "Key": "C969DB76459230B93CC376A3D7B1E045"
+    },
+    {
+      "Source": {
+        "Text": "GRAPHICS"
+      },
+      "Translation": {
+        "Text": "ГРАФИКА"
+      },
+      "Key": "014B084641A305166B5DC4A3500E036A"
+    },
+    {
+      "Source": {
+        "Text": "GRAPHICS"
+      },
+      "Translation": {
+        "Text": "ГРАФИКА"
+      },
+      "Key": "24CDB0424E241C16B96229860B41A6BC"
+    },
+    {
+      "Source": {
+        "Text": "HOST LAN"
+      },
+      "Translation": {
+        "Text": "СОЗДАТЬ ПО LAN"
+      },
+      "Key": "14F3506F44FFF1B6F43548B3F281B1FE"
+    },
+    {
+      "Source": {
+        "Text": "HOST STEAM"
+      },
+      "Translation": {
+        "Text": "СОЗДАТЬ В STEAM"
+      },
+      "Key": "6CF657064F82D8534037C9BB29B42955"
+    },
+    {
+      "Source": {
+        "Text": "High"
+      },
+      "Translation": {
+        "Text": "Высокое"
+      },
+      "Key": "D1B932884E81DBE7D6CA7C96BE218CA2"
+    },
+    {
+      "Source": {
+        "Text": "INVITE"
+      },
+      "Translation": {
+        "Text": "ПРИГЛАСИТЬ"
+      },
+      "Key": "BBCEA5AF484FF8946C2E40BE6E7C4CFA"
+    },
+    {
+      "Source": {
+        "Text": "JOIN"
+      },
+      "Translation": {
+        "Text": "ПРИСОЕДИНИТЬСЯ"
+      },
+      "Key": "C13C04F5421EB7D16F4B0D9B6BC6E562"
+    },
+    {
+      "Source": {
+        "Text": "JOIN"
+      },
+      "Translation": {
+        "Text": "ПРИСОЕДИНИТЬСЯ"
+      },
+      "Key": "F2A68472403207D5A7E26196DD79A58A"
+    },
+    {
+      "Source": {
+        "Text": "Joining..."
+      },
+      "Translation": {
+        "Text": "Подключение…"
+      },
+      "Key": "97A579F94CF446748371498C3675721F"
+    },
+    {
+      "Source": {
+        "Text": "Low"
+      },
+      "Translation": {
+        "Text": "Низкое"
+      },
+      "Key": "7F73E8744D2C523193455AB74C80F5F4"
+    },
+    {
+      "Source": {
+        "Text": "M"
+      },
+      "Translation": {
+        "Text": "M"
+      },
+      "Key": "864A672242A299C1D88287AA1AE2FCA7"
+    },
+    {
+      "Source": {
+        "Text": "MAIN MENU"
+      },
+      "Translation": {
+        "Text": "В ГЛАВНОЕ МЕНЮ"
+      },
+      "Key": "3E7825AF45391D0BCCA9D097505A135A"
+    },
+    {
+      "Source": {
+        "Text": "MAIN MENU"
+      },
+      "Translation": {
+        "Text": "В ГЛАВНОЕ МЕНЮ"
+      },
+      "Key": "A3998BED4504EF3715D7079126831E46"
+    },
+    {
+      "Source": {
+        "Text": "MAIN MENU"
+      },
+      "Translation": {
+        "Text": "В ГЛАВНОЕ МЕНЮ"
+      },
+      "Key": "CD08F81944E7F1DEFB61AB99AF55D80D"
+    },
+    {
+      "Source": {
+        "Text": "MAIN MENU"
+      },
+      "Translation": {
+        "Text": "В ГЛАВНОЕ МЕНЮ"
+      },
+      "Key": "E26B8CBF40F4D5C58C52D79A5D9A2C9F"
+    },
+    {
+      "Source": {
+        "Text": "MASTER"
+      },
+      "Translation": {
+        "Text": "ОБЩАЯ ГРОМКОСТЬ"
+      },
+      "Key": "90CA4AE042E4DE7208F4B4A76BF82D88"
+    },
+    {
+      "Source": {
+        "Text": "MUSIC"
+      },
+      "Translation": {
+        "Text": "МУЗЫКА"
+      },
+      "Key": "2A98D8D24337017DEEF986A17528B303"
+    },
+    {
+      "Source": {
+        "Text": "Max level"
+      },
+      "Translation": {
+        "Text": "Макс. уровень"
+      },
+      "Key": "00827EAB4EDF07039E58F8B28999E80E"
+    },
+    {
+      "Source": {
+        "Text": "Max speed upgrade"
+      },
+      "Translation": {
+        "Text": "Макс. скорость"
+      },
+      "Key": "9B157E5A40120DA2B7C010B88FB70548"
+    },
+    {
+      "Source": {
+        "Text": "Medium"
+      },
+      "Translation": {
+        "Text": "Среднее"
+      },
+      "Key": "2DAC4BBB477BADE7718975AE1A9C3CAB"
+    },
+    {
+      "Source": {
+        "Text": "NEXT RUN"
+      },
+      "Translation": {
+        "Text": "В ПУТЬ"
+      },
+      "Key": "FDD0830E4DB45A9119123F8F806EA985"
+    },
+    {
+      "Source": {
+        "Text": "NO"
+      },
+      "Translation": {
+        "Text": "НЕТ"
+      },
+      "Key": "DA01643040002C22B9FBE8801C979330"
+    },
+    {
+      "Source": {
+        "Text": "No sessions found. \r\nTry Refreshing "
+      },
+      "Translation": {
+        "Text": "Нет доступных игр. Обновите список."
+      },
+      "Key": "90A3750C43BEA408D80C0882EDB1E1B6"
+    },
+    {
+      "Source": {
+        "Text": "Not enough money"
+      },
+      "Translation": {
+        "Text": "Не хватает денег"
+      },
+      "Key": "4E20798E437D83B668230595BD4DB4AA"
+    },
+    {
+      "Source": {
+        "Text": "Not enough money"
+      },
+      "Translation": {
+        "Text": "Не хватает денег"
+      },
+      "Key": "650426714535ECE7159C2694F4A1CC45"
+    },
+    {
+      "Source": {
+        "Text": "Not enough money"
+      },
+      "Translation": {
+        "Text": "Не хватает денег"
+      },
+      "Key": "79BB9DFE4E7EA3B4D20AA8863979CFFA"
+    },
+    {
+      "Source": {
+        "Text": "Not enough money"
+      },
+      "Translation": {
+        "Text": "Не хватает денег"
+      },
+      "Key": "CB3A20C54D391ABA11B69CBE80FA7E29"
+    },
+    {
+      "Source": {
+        "Text": "Not enough money"
+      },
+      "Translation": {
+        "Text": "Не хватает денег"
+      },
+      "Key": "EC798A514FF2B7771A9884A676BC86CC"
+    },
+    {
+      "Source": {
+        "Text": "PAUSED"
+      },
+      "Translation": {
+        "Text": "ПАУЗА"
+      },
+      "Key": "693F6D9F4EA2BB0CE15674A9A5B2C3FA"
+    },
+    {
+      "Source": {
+        "Text": "PISTOL UPGRADES"
+      },
+      "Translation": {
+        "Text": "ПИСТОЛЕТ"
+      },
+      "Key": "DD5DC47249C41E781507949703B4AB1B"
+    },
+    {
+      "Source": {
+        "Text": "PLAY SOLO"
+      },
+      "Translation": {
+        "Text": "ИГРАТЬ ОДНОМУ"
+      },
+      "Key": "D8C3A5324427EE97FA4810A0A9B1CD25"
+    },
+    {
+      "Source": {
+        "Text": "PLAY THE TUTORIAL?"
+      },
+      "Translation": {
+        "Text": "ПРОЙТИ ОБУЧЕНИЕ?"
+      },
+      "Key": "E85508D948DE80ACEAD6A1834ECBC088"
+    },
+    {
+      "Source": {
+        "Text": "QUALITY"
+      },
+      "Translation": {
+        "Text": "КАЧЕСТВО"
+      },
+      "Key": "7B0D2452497EF7BA4A6D7B878E2F4112"
+    },
+    {
+      "Source": {
+        "Text": "QUIT"
+      },
+      "Translation": {
+        "Text": "ВЫХОД"
+      },
+      "Key": "ECB2BE8B4B67DACE4284A6A31E987FFF"
+    },
+    {
+      "Source": {
+        "Text": "REFRESH"
+      },
+      "Translation": {
+        "Text": "ОБНОВИТЬ"
+      },
+      "Key": "1BB2E521406A53AFF3EEE78519B01347"
+    },
+    {
+      "Source": {
+        "Text": "REPAIR"
+      },
+      "Translation": {
+        "Text": "РЕМОНТ"
+      },
+      "Key": "7617985F437F70044D8CC6BE5693B562"
+    },
+    {
+      "Source": {
+        "Text": "REPAIR"
+      },
+      "Translation": {
+        "Text": "РЕМОНТ"
+      },
+      "Key": "B153A3567C4A680349C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "REPAIR ALL"
+      },
+      "Translation": {
+        "Text": "ПОЧИНИТЬ ВСЁ"
+      },
+      "Key": "E35720504E87FB651638D29B4B4C0A6C"
+    },
+    {
+      "Source": {
+        "Text": "RESOLUTION"
+      },
+      "Translation": {
+        "Text": "РАЗРЕШЕНИЕ"
+      },
+      "Key": "BE8AF00C4854F6698286DF828D366C4F"
+    },
+    {
+      "Source": {
+        "Text": "RESUME   [ESC]"
+      },
+      "Translation": {
+        "Text": "ПРОДОЛЖИТЬ   [ESC]"
+      },
+      "Key": "C7C8C45541BF715B66FBF2AE626BF5BD"
+    },
+    {
+      "Source": {
+        "Text": "RETRY"
+      },
+      "Translation": {
+        "Text": "ЕЩЁ РАЗ"
+      },
+      "Key": "43CFDD18486E8F8CE038DB8917DC6427"
+    },
+    {
+      "Source": {
+        "Text": "RIFLE UPGRADES"
+      },
+      "Translation": {
+        "Text": "ВИНТОВКА"
+      },
+      "Key": "CA9F35EC4B7653F4BE64258B60F44CD1"
+    },
+    {
+      "Source": {
+        "Text": "Repair"
+      },
+      "Translation": {
+        "Text": "Ремонт"
+      },
+      "Key": "91D78F4C459CF9FDC3BF719ED81EE67D"
+    },
+    {
+      "Source": {
+        "Text": "Repair cost: {Value}"
+      },
+      "Translation": {
+        "Text": "Цена ремонта   {Value}"
+      },
+      "Key": "0335CDDC4749ED237FE9DAB6DCF09CC4"
+    },
+    {
+      "Source": {
+        "Text": "Repair parts remain: {Value} (+{Money}$)"
+      },
+      "Translation": {
+        "Text": "Осталось деталей   {Value}   (+{Money}$)"
+      },
+      "Key": "08D3BC2849F660A4DC82AB85D01A41E3"
+    },
+    {
+      "Source": {
+        "Text": "Repair parts: {Value}"
+      },
+      "Translation": {
+        "Text": "Детали   {Value}"
+      },
+      "Key": "840F0B534AF98AE00E7898848CAA9E3D"
+    },
+    {
+      "Source": {
+        "Text": "SEARCHING…"
+      },
+      "Translation": {
+        "Text": "ПОИСК…"
+      },
+      "Key": "A29753A547F01136EEA770A591A55692"
+    },
+    {
+      "Source": {
+        "Text": "SENSITIVITY"
+      },
+      "Translation": {
+        "Text": "ЧУВСТВИТЕЛЬНОСТЬ"
+      },
+      "Key": "164B84674D7FA9CD89D6D2BBCB777A87"
+    },
+    {
+      "Source": {
+        "Text": "SETTINGS"
+      },
+      "Translation": {
+        "Text": "НАСТРОЙКИ"
+      },
+      "Key": "921E9F0A4E28EDF54FE0A49BB1E227D1"
+    },
+    {
+      "Source": {
+        "Text": "SOLO"
+      },
+      "Translation": {
+        "Text": "ОДНОМУ"
+      },
+      "Key": "29B7100F406C69D60BC68EB57FC19C2D"
+    },
+    {
+      "Source": {
+        "Text": "SUCCESS"
+      },
+      "Translation": {
+        "Text": "УСПЕХ"
+      },
+      "Key": "34A388FB4E15D16C37B694A89CDE3CEE"
+    },
+    {
+      "Source": {
+        "Text": "Searching..."
+      },
+      "Translation": {
+        "Text": "Поиск…"
+      },
+      "Key": "79BE46E54CDE5998B9C82CB9DD12AA64"
+    },
+    {
+      "Source": {
+        "Text": "Searching..."
+      },
+      "Translation": {
+        "Text": "Поиск…"
+      },
+      "Key": "E5F81DD3407E6B71B4AB0687CAB6CA16"
+    },
+    {
+      "Source": {
+        "Text": "Steam isn't available\r\n(try installing or launching steam client)"
+      },
+      "Translation": {
+        "Text": "Steam недоступен. Запустите клиент Steam."
+      },
+      "Key": "A6A52FA04C678846D737738E84308902"
+    },
+    {
+      "Source": {
+        "Text": "Super Computer"
+      },
+      "Translation": {
+        "Text": "Максимальное"
+      },
+      "Key": "8523D51C4CB0763869537CB219892CB2"
+    },
+    {
+      "Source": {
+        "Text": "TUTORIAL"
+      },
+      "Translation": {
+        "Text": "ОБУЧЕНИЕ"
+      },
+      "Key": "CADA28AC439BE4CC4EE46987476DA34E"
+    },
+    {
+      "Source": {
+        "Text": "TUTORIAL COMPLETE"
+      },
+      "Translation": {
+        "Text": "ОБУЧЕНИЕ ПРОЙДЕНО"
+      },
+      "Key": "DDE566B441A6B6935DB2699A44FEF2EE"
+    },
+    {
+      "Source": {
+        "Text": "Total: +{Money}$"
+      },
+      "Translation": {
+        "Text": "Итого   +{Money}$"
+      },
+      "Key": "E5C09622431347B757B2C1B70C879CC3"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "678E82B24BB7EF2C62D39B9972D16077"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A35646AF4D2049C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A3564846133A49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A35663BF5F2F49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A356672E9C5649C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A3567D1EA0FD49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A3568E5A854149C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A356959769E049C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A35698398F6B49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A356EF64608449C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A356F6C5CFE949C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADE"
+      },
+      "Translation": {
+        "Text": "УЛУЧШИТЬ"
+      },
+      "Key": "B153A356FD3B023E49C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "UPGRADES"
+      },
+      "Translation": {
+        "Text": "УЛУЧШЕНИЯ"
+      },
+      "Key": "B153A35622D49DA949C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
+        "Text": "Upgrade"
+      },
+      "Translation": {
+        "Text": "Улучшить"
+      },
+      "Key": "2E93870540FDB2FE592A97BE44355974"
+    },
+    {
+      "Source": {
+        "Text": "Upgrade"
+      },
+      "Translation": {
+        "Text": "Улучшить"
+      },
+      "Key": "3E1DF7C546A18B88899D11A55732E025"
+    },
+    {
+      "Source": {
+        "Text": "Upgrade"
+      },
+      "Translation": {
+        "Text": "Улучшить"
+      },
+      "Key": "F7FB0ED34789188FC8DD83B0C51594F0"
+    },
+    {
+      "Source": {
+        "Text": "VALUE"
+      },
+      "Translation": {
+        "Text": "ЗНАЧЕНИЕ"
+      },
+      "Key": "055E66F24BE29C3733F2248CB4E9F7E7"
+    },
+    {
+      "Source": {
+        "Text": "WAITING FOR PARTNER…"
+      },
+      "Translation": {
+        "Text": "ЖДЁМ НАПАРНИКА…"
+      },
+      "Key": "8F3580474D00D7AD7AC1128543B694C3"
+    },
+    {
+      "Source": {
+        "Text": "WASD   Drive     /     SPACE   Lean out\nLMB   Fire     /     RMB   Aim\n1, 2   Switch weapon (pistol only while driving)\nF   Switch seats or repair\nAmmo box in the back seat"
+      },
+      "Translation": {
+        "Text": "WASD   Руль и газ     /     SPACE   Выглянуть\nЛКМ   Огонь     /     ПКМ   Прицел\n1, 2   Смена оружия (за рулём только пистолет)\nF   Пересесть или починить\nЯщик с патронами на заднем сиденье"
+      },
+      "Key": "F29BCD8E4E3CD38591EF659C164007D6"
+    },
+    {
+      "Source": {
+        "Text": "WEAPON UPGRADES"
+      },
+      "Translation": {
+        "Text": "ОРУЖИЕ"
+      },
+      "Key": "45D442754D2BE3AC7968C192930B23FB"
+    },
+    {
+      "Source": {
+        "Text": "WRECKED"
+      },
+      "Translation": {
+        "Text": "ПОРАЖЕНИЕ"
+      },
+      "Key": "261C5A9B49444C2605EF74970A74CD17"
+    },
+    {
+      "Source": {
+        "Text": "Windowed"
+      },
+      "Translation": {
+        "Text": "В окне"
+      },
+      "Key": "88B9237947E8FE5AED5F509D2592F6EC"
+    },
+    {
+      "Source": {
+        "Text": "Windowed FullScreen"
+      },
+      "Translation": {
+        "Text": "Без рамки"
+      },
+      "Key": "01BD3CC44350D0324AB63D944941C124"
+    },
+    {
+      "Source": {
+        "Text": "YES"
+      },
+      "Translation": {
+        "Text": "ДА"
+      },
+      "Key": "EE9E83F143F56E3397185AA3F5B28AD0"
+    },
+    {
+      "Source": {
+        "Text": "Your time: {CurrentTime}. Bonus time : {BonusTime} (+{Money}$)"
+      },
+      "Translation": {
+        "Text": "Время   {CurrentTime}    Бонус   {BonusTime}   (+{Money}$)"
+      },
+      "Key": "9E7776DF4BA4DBBC66FEFA97B12305BA"
+    },
+    {
+      "Source": {
+        "Text": "acceleration upgrade"
+      },
+      "Translation": {
+        "Text": "Разгон"
+      },
+      "Key": "1F9C306E457179551E3E9AA08710AA5D"
+    },
+    {
+      "Source": {
+        "Text": "due to"
+      },
+      "Translation": {
+        "Text": "Причина"
+      },
+      "Key": "B08C2A8C408A4441BC0A54AF3224FA5B"
+    },
+    {
+      "Source": {
+        "Text": "enter nickname here"
+      },
+      "Translation": {
+        "Text": "Введите позывной"
+      },
+      "Key": "9B10FE824BD497E7E3FF348372D37E60"
+    },
+    {
+      "Source": {
+        "Text": "er"
+      },
+      "Translation": {
+        "Text": "er"
+      },
+      "Key": "DCCC6EC54F0958116D339996DF4C1AF7"
+    },
+    {
+      "Source": {
+        "Text": "nothing to repair"
+      },
+      "Translation": {
+        "Text": "Ремонт не нужен"
+      },
+      "Key": "FD9A2DDA4B10424116E462AE6D17CD1A"
+    },
+    {
+      "Source": {
+        "Text": "player"
+      },
+      "Translation": {
+        "Text": "Игрок"
+      },
+      "Key": "2874689646CB5BB47CF4D98ECC9EBA9A"
+    },
+    {
+      "Source": {
+        "Text": "session_name"
+      },
+      "Translation": {
+        "Text": "session_name"
+      },
+      "Key": "3B264EF943000BF30426F98C597C971C"
+    },
+    {
+      "Source": {
+        "Text": "{Value}%"
+      },
+      "Translation": {
+        "Text": "{Value}%"
+      },
+      "Key": "1B87DA0D4BBA4C79BA5091A4D09FAA15"
+    }
+  ],
+  "Subnamespaces": [
+    {
+      "Namespace": "UMG",
+      "Children": [
+        {
+          "Source": {
+            "Text": "Text Block"
+          },
+          "Translation": {
+            "Text": ""
+          },
+          "Key": "TextBlockDefaultValue"
+        }
+      ]
+    }
+  ]
+}

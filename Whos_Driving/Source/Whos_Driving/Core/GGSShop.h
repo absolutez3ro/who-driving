@@ -33,17 +33,17 @@ class WHOS_DRIVING_API AGGSShop : public AGameStateBase
 	GENERATED_BODY()
 
 private:
-	const TMap<FName, FString> ModuleNames =
+	const TMap<FName, FText> ModuleNames =
 	{
-		{ TEXT("Wheel_0"),   TEXT("Front left wheel") },
-		{ TEXT("Wheel_1"), TEXT("Front right wheel")  },
-		{ TEXT("Wheel_2"),   TEXT("Rear right wheel") },
-		{ TEXT("Wheel_3"), TEXT("Rear left wheel")  },
-		{ TEXT("partDoor0"),   TEXT("Left door") },
-		{ TEXT("partDoor1"), TEXT("Right door")  },
-		{ TEXT("Steering_Wheel"),   TEXT("Steering wheel") },
-		{ TEXT("Engine"), TEXT("Engine")  },
-		{ TEXT("Electrician"),  TEXT("Electrician") }
+		{ TEXT("Wheel_0"), NSLOCTEXT("CarModules", "Wheel_0", "Front left wheel") },
+		{ TEXT("Wheel_1"), NSLOCTEXT("CarModules", "Wheel_1", "Front right wheel") },
+		{ TEXT("Wheel_2"), NSLOCTEXT("CarModules", "Wheel_2", "Rear right wheel") },
+		{ TEXT("Wheel_3"), NSLOCTEXT("CarModules", "Wheel_3", "Rear left wheel") },
+		{ TEXT("partDoor0"), NSLOCTEXT("CarModules", "partDoor0", "Left door") },
+		{ TEXT("partDoor1"), NSLOCTEXT("CarModules", "partDoor1", "Right door") },
+		{ TEXT("Steering_Wheel"), NSLOCTEXT("CarModules", "Steering_Wheel", "Steering wheel") },
+		{ TEXT("Engine"), NSLOCTEXT("CarModules", "Engine", "Engine") },
+		{ TEXT("Electrician"), NSLOCTEXT("CarModules", "Electrician", "Electrician") }
 	};
 	const TMap<FName, EGModuleType> moduleTypes =
 	{
