@@ -157,6 +157,9 @@ def CheckDriving(character, mesh, combat):
     try:
         pistol = ue.load_asset("/Game/Assets/M8Shooter/Weapons/DA_GM8Pistol")
         weapon.set_editor_property("definition", pistol)
+        # A temporary editor actor does not run BeginPlay/ConfigureMeshes.
+        for part in weapon.get_components_by_class(ue.SkeletalMeshComponent):
+            part.set_skeletal_mesh_asset(pistol.get_editor_property("mesh"))
         combat.set_editor_property("weapons", [weapon])
         combat.set_editor_property("selected_weapon_index", 0)
         now = combat.get_server_time()
