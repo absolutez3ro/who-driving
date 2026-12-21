@@ -18,6 +18,7 @@ public:
 	void DamageModule(const FName& moduleId, const float damage);
 	void DamageModuleInPercent(const FName& moduleId, const float damageInPercent);
 
+	UFUNCTION(BlueprintCallable)
 	UGVehicleModule* FindModule(FName moduleId) const;
 	void RegisterModule(UGVehicleModule* module);
 	void ApplyReplicatedModuleState(const FName& moduleId, float maxHp, float currentHp, EGModuleState moduleState, int32 HpIncreasePerLevel, int32 moduleHpLevel);

@@ -27,7 +27,7 @@ enum class EGComponentSide : uint8
 	Right
 };
 
-UCLASS()
+UCLASS(Abstract)
 class WHOS_DRIVING_API UGVehicleModule : public UObject
 {
 	GENERATED_BODY()

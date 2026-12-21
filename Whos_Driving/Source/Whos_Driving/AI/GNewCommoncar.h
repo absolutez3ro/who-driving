@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Sound/SoundBase.h"
 #include "WheeledVehiclePawn.h"
+#include "NiagaraSystem.h"
 #include "GNewCommoncar.generated.h"
 
 /**

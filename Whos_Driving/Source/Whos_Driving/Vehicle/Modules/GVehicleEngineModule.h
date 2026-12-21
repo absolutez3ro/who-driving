@@ -11,7 +11,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEngineChangeState, EGModuleState,
 /**
  * 
  */
-UCLASS()
+UCLASS(BlueprintType, Blueprintable)
 class WHOS_DRIVING_API UGVehicleEngineModule : public UGVehicleModule
 {
 	GENERATED_BODY()

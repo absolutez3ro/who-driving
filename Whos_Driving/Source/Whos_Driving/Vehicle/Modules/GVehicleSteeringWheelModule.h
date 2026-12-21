@@ -11,11 +11,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSteeringWheelChangeState, EGModul
 /**
  * 
  */
-UCLASS()
+UCLASS(BlueprintType, Blueprintable)
 class WHOS_DRIVING_API UGVehicleSteeringWheelModule : public UGVehicleModule
 {
 	GENERATED_BODY()
 public:
+	UPROPERTY(BlueprintAssignable)
 	FOnSteeringWheelChangeState OnSteeringWheelChangeState;
 protected:
 	void OnDestroyed() override;

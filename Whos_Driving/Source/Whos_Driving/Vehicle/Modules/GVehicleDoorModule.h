@@ -11,7 +11,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDoorChangeState, FName, moduleId
 /**
  * 
  */
-UCLASS()
+UCLASS(BlueprintType, Blueprintable)
 class WHOS_DRIVING_API UGVehicleDoorModule : public UGVehicleModule
 {
 	GENERATED_BODY()
@@ -20,6 +20,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Door")
 	int32 doorId = INDEX_NONE;
 	EGComponentSide moduleSide;
+	UPROPERTY(BlueprintAssignable)
 	FOnDoorChangeState OnDoorChangeState;
 protected:
 	void OnDestroyed() override;

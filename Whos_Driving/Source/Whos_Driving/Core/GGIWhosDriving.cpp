@@ -440,6 +440,9 @@ void UGGIWhosDriving::OnDestroySessionWhileLeavingComplete(FName sessionName, bo
 
 void UGGIWhosDriving::FindSessions()
 {
+	sessionsNames.Empty();
+	sessionIndices.Empty();
+	sessionTypes.Empty();
 	// OnComplete of find steam calls find lan and OnComplete of lan search calls OnFindSessionsComplete
 	FindSteamSessions();
 }
@@ -510,9 +513,6 @@ void UGGIWhosDriving::FindLANSessions()
 
 void UGGIWhosDriving::OnFindSteamSessionsComplete(bool bWasSuccessful)
 {
-	sessionsNames.Empty();
-	sessionIndices.Empty();
-	sessionTypes.Empty();
 	IOnlineSubsystem* onlineSubsystem = IOnlineSubsystem::Get(FName(TEXT("Steam")));
 	if (onlineSubsystem)
 	{
@@ -658,7 +658,7 @@ void UGGIWhosDriving::OnFindSessionsComplete(bool bWasSuccessful)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("Sessions NOT found!"));
 	}
-		OnSessionsFound.Broadcast(sessionsNames, sessionTypes);
+	OnSessionsFound.Broadcast(sessionsNames, sessionTypes);
 }
 
 //JOIN
