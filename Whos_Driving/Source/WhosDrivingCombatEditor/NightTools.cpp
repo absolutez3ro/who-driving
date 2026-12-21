@@ -41,6 +41,7 @@ UObject* UNightTools::MakeFont(){
 #include "EdGraph/EdGraphPin.h"
 #include "K2Node_CallFunction.h"
 #include "Kismet/KismetTextLibrary.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 void UNightTools::CheckCopy(UBlueprint* BP,bool edit){
  TArray<UEdGraph*> graphs;
@@ -75,7 +76,14 @@ void UNightTools::CheckCopy(UBlueprint* BP,bool edit){
   auto* input=conv->FindPinChecked(TEXT("InText"));
   FString value=pin->DefaultValue;
   if(value==TEXT("repair everything($"))value=TEXT("Repair all ($");
-  input->DefaultTextValue=FText::ChangeKey(TEXT("DrivingLabels"),FGuid::NewGuid().ToString(),FText::FromString(value));
+  FGraphNodeCreator<UK2Node_CallFunction> maker(*g);
+  auto* lit=maker.CreateNode();
+  lit->SetFromFunction(UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("MakeLiteralText")));
+  lit->NodePosX=n->NodePosX-650;
+  lit->NodePosY=n->NodePosY+104;
+  maker.Finalize();
+  lit->GetReturnValuePin()->MakeLinkTo(input);
+  lit->FindPinChecked(TEXT("Value"))->DefaultTextValue=FText::ChangeKey(TEXT("DrivingLabels"),FGuid::NewGuid().ToString(),FText::FromString(value));
   n->Modify();
   pin->DefaultValue.Empty();
   conv->GetReturnValuePin()->MakeLinkTo(pin);
@@ -86,4 +94,5 @@ void UNightTools::CheckCopy(UBlueprint* BP,bool edit){
  if(count>0)FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
  UE_LOG(LogTemp,Display,TEXT("TEXTUPDATES %s %d"),*BP->GetName(),count);
 }
+
 

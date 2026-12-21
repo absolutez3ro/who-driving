@@ -373,6 +373,15 @@
     },
     {
       "Source": {
+        "Text": "LANGUAGE    /    English"
+      },
+      "Translation": {
+        "Text": "ЯЗЫК    /    Русский"
+      },
+      "Key": "6F2D7D4056DDBC4749C2E99ACB8BA6CD"
+    },
+    {
+      "Source": {
         "Text": "Low"
       },
       "Translation": {
@@ -694,15 +703,6 @@
         "Text": "Осталось деталей   {Value}   (+{Money}$)"
       },
       "Key": "08D3BC2849F660A4DC82AB85D01A41E3"
-    },
-    {
-      "Source": {
-        "Text": "Repair parts: {Value}"
-      },
-      "Translation": {
-        "Text": "Детали   {Value}"
-      },
-      "Key": "840F0B534AF98AE00E7898848CAA9E3D"
     },
     {
       "Source": {
@@ -1111,6 +1111,273 @@
     }
   ],
   "Subnamespaces": [
+    {
+      "Namespace": "CarModules",
+      "Children": [
+        {
+          "Source": {
+            "Text": "Electrician"
+          },
+          "Translation": {
+            "Text": "Электрика"
+          },
+          "Key": "Electrician"
+        },
+        {
+          "Source": {
+            "Text": "Engine"
+          },
+          "Translation": {
+            "Text": "Двигатель"
+          },
+          "Key": "Engine"
+        },
+        {
+          "Source": {
+            "Text": "Front left wheel"
+          },
+          "Translation": {
+            "Text": "Переднее левое колесо"
+          },
+          "Key": "Wheel_0"
+        },
+        {
+          "Source": {
+            "Text": "Front right wheel"
+          },
+          "Translation": {
+            "Text": "Переднее правое колесо"
+          },
+          "Key": "Wheel_1"
+        },
+        {
+          "Source": {
+            "Text": "Left door"
+          },
+          "Translation": {
+            "Text": "Левая дверь"
+          },
+          "Key": "partDoor0"
+        },
+        {
+          "Source": {
+            "Text": "Rear left wheel"
+          },
+          "Translation": {
+            "Text": "Заднее левое колесо"
+          },
+          "Key": "Wheel_3"
+        },
+        {
+          "Source": {
+            "Text": "Rear right wheel"
+          },
+          "Translation": {
+            "Text": "Заднее правое колесо"
+          },
+          "Key": "Wheel_2"
+        },
+        {
+          "Source": {
+            "Text": "Right door"
+          },
+          "Translation": {
+            "Text": "Правая дверь"
+          },
+          "Key": "partDoor1"
+        },
+        {
+          "Source": {
+            "Text": "Steering wheel"
+          },
+          "Translation": {
+            "Text": "Руль"
+          },
+          "Key": "Steering_Wheel"
+        }
+      ]
+    },
+    {
+      "Namespace": "DrivingLabels",
+      "Children": [
+        {
+          "Source": {
+            "Text": "Acceleration upgrade"
+          },
+          "Translation": {
+            "Text": "Разгон"
+          },
+          "Key": "FD99B04E4C390A7EF044B2B673999718"
+        },
+        {
+          "Source": {
+            "Text": "All players knocked out"
+          },
+          "Translation": {
+            "Text": "Все игроки выведены из строя"
+          },
+          "Key": "F49A4BC044528C7EBACFE6ABD0E83634"
+        },
+        {
+          "Source": {
+            "Text": "Doors "
+          },
+          "Translation": {
+            "Text": "Двери "
+          },
+          "Key": "C348CB0D45E35A5E1E29B9965FDB5EAE"
+        },
+        {
+          "Source": {
+            "Text": "Electrician "
+          },
+          "Translation": {
+            "Text": "Электрика "
+          },
+          "Key": "7254454F4BD8D501B71FD184C300C5FB"
+        },
+        {
+          "Source": {
+            "Text": "Engine "
+          },
+          "Translation": {
+            "Text": "Двигатель "
+          },
+          "Key": "42910B1F446F70E3083F38B379B76E81"
+        },
+        {
+          "Source": {
+            "Text": "Max speed upgrade"
+          },
+          "Translation": {
+            "Text": "Макс. скорость"
+          },
+          "Key": "83A737B64D3E9DB1B8C0B790563787B6"
+        },
+        {
+          "Source": {
+            "Text": "Pistol damage ($"
+          },
+          "Translation": {
+            "Text": "Урон пистолета ($"
+          },
+          "Key": "869F44204461CBEC36CE928157037870"
+        },
+        {
+          "Source": {
+            "Text": "Pistol magazine capacity ($"
+          },
+          "Translation": {
+            "Text": "Магазин пистолета ($"
+          },
+          "Key": "CE6306ED4E22DA24D57FAFBA6BB761FD"
+        },
+        {
+          "Source": {
+            "Text": "Repair all ($"
+          },
+          "Translation": {
+            "Text": "Починить всё ($"
+          },
+          "Key": "E7E557EF4B2A15EA2F67069A693E3597"
+        },
+        {
+          "Source": {
+            "Text": "Rifle damage ($"
+          },
+          "Translation": {
+            "Text": "Урон винтовки ($"
+          },
+          "Key": "60E9D1064E147966F8DD86B3BBB3C4A7"
+        },
+        {
+          "Source": {
+            "Text": "Rifle magazine capacity ($"
+          },
+          "Translation": {
+            "Text": "Магазин винтовки ($"
+          },
+          "Key": "3CC1C90D4F35D453CA903B96FD52BA14"
+        },
+        {
+          "Source": {
+            "Text": "SteeringWheel "
+          },
+          "Translation": {
+            "Text": "Руль "
+          },
+          "Key": "04E31A0E473A1DEEF8518697C8DCFB60"
+        },
+        {
+          "Source": {
+            "Text": "Too slow!"
+          },
+          "Translation": {
+            "Text": "Слишком медленно!"
+          },
+          "Key": "87F72C04412215A962D831B3148CBFE8"
+        },
+        {
+          "Source": {
+            "Text": "Vehicle destroyed"
+          },
+          "Translation": {
+            "Text": "Машина уничтожена"
+          },
+          "Key": "32506021435F7E120F597DA9CA65F4F8"
+        },
+        {
+          "Source": {
+            "Text": "Wheels "
+          },
+          "Translation": {
+            "Text": "Колёса "
+          },
+          "Key": "6A2888C0494D5066D64E44AE7A78A9FD"
+        },
+        {
+          "Source": {
+            "Text": "hp upgrade ($"
+          },
+          "Translation": {
+            "Text": " • прочность ($"
+          },
+          "Key": "48C3128945517D1FAD437D9917036DD0"
+        },
+        {
+          "Source": {
+            "Text": "unknown"
+          },
+          "Translation": {
+            "Text": "Неизвестно"
+          },
+          "Key": "2B2F8D484F731DD721D10EB9C9A3AD74"
+        }
+      ]
+    },
+    {
+      "Namespace": "DrivingUI",
+      "Children": [
+        {
+          "Source": {
+            "Text": "KM/H"
+          },
+          "Translation": {
+            "Text": "КМ/Ч"
+          },
+          "Key": "Speed"
+        },
+        {
+          "Source": {
+            "Text": "R KM/H"
+          },
+          "Translation": {
+            "Text": "R КМ/Ч"
+          },
+          "Key": "ReverseSpeed"
+        }
+      ]
+    },
     {
       "Namespace": "UMG",
       "Children": [
