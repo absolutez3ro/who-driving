@@ -24,7 +24,7 @@ UGVehicleRadioComponent::UGVehicleRadioComponent()
 	SetGenerateOverlapEvents(false);
 	SetCanEverAffectNavigation(false);
 	SetHiddenInGame(true);
-	trackDirectory.Path = TEXT("/Game/Audio/Radio/Tracks");
+	trackDirectory.Path = TEXT("/Game/Audio/Radio/Tracks/Instrumental");
 }
 
 void UGVehicleRadioComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -93,14 +93,23 @@ void UGVehicleRadioComponent::DiscoverTracks()
 	TArray<FSoftObjectPath> discovered;
 	IAssetRegistry& registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	FARFilter filter;
-	filter.PackagePaths.Add(FName(trackDirectory.Path));
+	// Older car Blueprints may still specify the parent folder with test songs.
+	const FString folder = trackDirectory.Path == TEXT("/Game/Audio/Radio/Tracks")
+		? TEXT("/Game/Audio/Radio/Tracks/Instrumental") : trackDirectory.Path;
+	filter.PackagePaths.Add(FName(folder));
 	filter.ClassPaths.Add(USoundWave::StaticClass()->GetClassPathName());
-	filter.bRecursivePaths = true;
+	filter.bRecursivePaths = false;
 	TArray<FAssetData> assets;
 	registry.GetAssets(filter, assets);
 	for (const FAssetData& asset : assets)
 	{
-		discovered.AddUnique(asset.GetSoftObjectPath());
+		// Keep the shipped playlist explicit when other audio is imported for testing.
+		if (asset.PackagePath == TEXT("/Game/Audio/Radio/Tracks/Instrumental") &&
+			(asset.AssetName == TEXT("SW_Radio_01_HotRoadway") || asset.AssetName == TEXT("SW_Radio_02_Megasong") ||
+			 asset.AssetName == TEXT("SW_Radio_03_Achilles")))
+		{
+			discovered.AddUnique(asset.GetSoftObjectPath());
+		}
 	}
 	discovered.Sort([](const FSoftObjectPath& left, const FSoftObjectPath& right)
 					{ return left.ToString() < right.ToString(); });
@@ -138,7 +147,7 @@ bool UGVehicleRadioComponent::ExecuteCommand(EGVehicleRadioCommand command)
 			PublishState();
 			return true;
 		}
-		// Refresh here too: newly imported tracks become available without an Editor restart.
+		// Refresh in case the asset registry was still loading at BeginPlay.
 		DiscoverTracks();
 		if (tracks.IsEmpty())
 		{

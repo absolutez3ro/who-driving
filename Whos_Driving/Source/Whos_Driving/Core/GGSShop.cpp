@@ -179,7 +179,7 @@ void AGGSShop::GetRepairData(TArray<FName>& OutNames, TArray<FString>& OutDispla
 		{
 			OutNames.Add(module->moduleId);
 			brokenModules.Add(module->moduleId);
-			OutDisplayNames.Add(ModuleNames[module->moduleId]);
+			OutDisplayNames.Add(ModuleNames[module->moduleId].ToString());
 			OutCurrentHp.Add(module->currentHP);
 			OutMaxHp.Add(module->maxHP);
 			int32 baseRepairCost = GetRepairCostFromDataAsset(module->moduleId);
@@ -187,11 +187,11 @@ void AGGSShop::GetRepairData(TArray<FName>& OutNames, TArray<FString>& OutDispla
 			OutPrices.Add(actualRepairCost);
 			if (GEngine)
 			{
-				//GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red, FString::Printf(TEXT("name: %s chp: %f mhp: %f"), *ModuleNames[module->moduleId], module->currentHP, module->maxHP));
+				//GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red, FString::Printf(TEXT("name: %s chp: %f mhp: %f"), *ModuleNames[module->moduleId].ToString(), module->currentHP, module->maxHP));
 			}
 		}
 		else {
-			//GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Black, FString::Printf(TEXT("name: %s chp: %f mhp: %f"), *ModuleNames[module->moduleId], module->currentHP, module->maxHP));
+			//GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Black, FString::Printf(TEXT("name: %s chp: %f mhp: %f"), *ModuleNames[module->moduleId].ToString(), module->currentHP, module->maxHP));
 		}
 	}
 	playerMoney = money;
@@ -263,7 +263,7 @@ void AGGSShop::UpgradeModuleHp(const EGModuleType& type)
 		{
 			if (moduleTypes[state.moduleId] == type)
 			{
-				GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Cyan, FString::Printf(TEXT("upgrading %s"), *ModuleNames[state.moduleId]));
+				GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Cyan, FString::Printf(TEXT("upgrading %s"), *ModuleNames[state.moduleId].ToString()));
 				state.moduleHpLevel++;
 				if (state.currentHP > 0.01)
 				{
@@ -483,7 +483,7 @@ void AGGSShop::OnLevelEnd()
 	gi->characterUpgradeData.damageLevelRifle = damageLevelRifle;
 	for (FGVehicleModuleState state : gi->GetCarData().moduleStates) 
 	{
-		//GEngine->AddOnScreenDebugMessage(-1,15.f, FColor::White, FString::Printf(TEXT("name: %s chp: %f mhp: %f"), *ModuleNames[state.moduleId], state.currentHP, state.maxHP));
+		//GEngine->AddOnScreenDebugMessage(-1,15.f, FColor::White, FString::Printf(TEXT("name: %s chp: %f mhp: %f"), *ModuleNames[state.moduleId].ToString(), state.currentHP, state.maxHP));
 	}
 	if (UWorld* World = GetWorld())
 	{

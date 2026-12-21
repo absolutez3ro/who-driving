@@ -1037,7 +1037,7 @@ void AGPlayerCar::ExecDamageModule(const FName& moduleId, float damage)
 	DamageModule(moduleId, damage);
 }
 
-void AGPlayerCar::HandleSecondTutorialStep()
+void AGPlayerCar::HandleTutorialSeatStep()
 {
 	StartAutoBreaking();
 }

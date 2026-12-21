@@ -6,14 +6,18 @@
 
 void UGMonologueSubsystem::Tick(float deltaTime)
 {
-	elapsedTime += GetWorld()->GetDeltaSeconds();
-	if (currentMonologue != nullptr && currentMonologue->Messages.IsValidIndex(currentMessageIndex))
+	if (!currentMonologue || !currentMonologue->Messages.IsValidIndex(currentMessageIndex))
 	{
-		if (elapsedTime >= currentMonologue->Messages[currentMessageIndex].DisplayDurationSeconds)
-		{
-			elapsedTime = 0.0f;
-			NextMessage();
-		}
+		return;
+	}
+
+	elapsedTime += deltaTime;
+
+	const FMonologueMessage& message = currentMonologue->Messages[currentMessageIndex];
+
+	if (elapsedTime >= message.DisplayDurationSeconds)
+	{
+		NextMessage();
 	}
 }
 
@@ -26,6 +30,7 @@ void UGMonologueSubsystem::StartMonologue(UGMonologueDataAsset* monologue)
 
 	currentMonologue = monologue;
 	currentMessageIndex = 0;
+	elapsedTime = 0.0f;
 	OnMonologueStarted.Broadcast();
 	ShowMessage();
 }
@@ -37,6 +42,7 @@ void UGMonologueSubsystem::ShowMessage()
 		StopMonologue();
 		return;
 	}
+	elapsedTime = 0.0f;
 	const FMonologueMessage& message = currentMonologue->Messages[currentMessageIndex];
 	OnMessageChanged.Broadcast(message.Text);
 }

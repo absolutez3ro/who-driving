@@ -289,6 +289,7 @@ void UGGIWhosDriving::LoadEconomicData()
 
 void UGGIWhosDriving::CalculateMoneyOnFinish()
 {
+	OnRep_SinglePlayer();
 	AGGameState* gameState = GetWorld()->GetGameState<AGGameState>();
 	moneyFromKills = 0;
 	moneyFromRepairParts = 0;
@@ -315,7 +316,7 @@ void UGGIWhosDriving::OnCreateSessionComplete(FName sessionName, bool bWasSucces
 		}
 	}
 
-	// 2. CHECK THE RESULT
+	// 2. \ THE RESULT
 	if (bWasSuccessful)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, TEXT("Session created!"));

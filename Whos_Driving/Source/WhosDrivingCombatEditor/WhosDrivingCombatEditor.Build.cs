@@ -8,7 +8,7 @@ public class WhosDrivingCombatEditor : ModuleRules
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
 		PrivateDependencyModuleNames.AddRange(new[] {
 			"Whos_Driving", "UnrealEd", "AssetTools", "AssetRegistry", "AnimGraph", "AnimGraphRuntime",
-			"BlueprintGraph", "Kismet", "KismetCompiler", "SlateCore"
+			"BlueprintGraph", "Kismet", "KismetCompiler", "SlateCore", "UMG", "Slate"
 		});
 	}
 }

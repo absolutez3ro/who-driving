@@ -185,7 +185,8 @@ void UGAudioManagerSubsystem::SetRadioActive(UObject* source, bool bActive)
 		activeRadios.Remove(source);
 		if (activeRadios.Num() == 0 && bChaseMusicRequested)
 		{
-			chaseMusicComponent->SetPaused(false);
+			// The radio may already have been playing when the chase began.
+			PlayChaseMusic();
 		}
 	}
 }

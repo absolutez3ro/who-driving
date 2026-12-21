@@ -9,7 +9,7 @@
 #include "Whos_DrivingGameMode.generated.h"
 
 class AGPlayerController;
-
+class AGMovingFog;
 UENUM(BlueprintType)
 enum class EGRaceFailureReason : uint8
 {
@@ -50,6 +50,8 @@ public:
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Car")
 	TSubclassOf<AGPlayerCar> carClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fog")
+	TSubclassOf<AGMovingFog> fogClass;
 	UPROPERTY(EditDefaultsOnly, Category = "Travel")
 	TSoftObjectPtr<UWorld> shopLevel;
 	void OnLevelEnd();
@@ -62,10 +64,11 @@ protected:
 private:
 	void SpawnCar();
 	void SpawnPlayer(APlayerController* newPlayer);
-
+	void SpawnFog();
 	UPROPERTY()
 	TSet<TWeakObjectPtr<AGPlayerController>> participants;
 
 	bool bFailureAccepted = false;
 	TObjectPtr<AGPlayerCar> car;
+	TObjectPtr<AGMovingFog> fog;
 };
