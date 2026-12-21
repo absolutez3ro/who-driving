@@ -103,6 +103,8 @@ def CheckCabin(car, character):
         seating.set_editor_property("seat_states", states)
         assert combat.get_seat_index() == source
         seats[source] = CheckWindow(character, mesh, combat, source)
+        if source == 0:
+            CheckDriving(character, mesh, combat)
         now = combat.get_server_time()
         for target in range(4):
             if target == source:
@@ -130,7 +132,73 @@ def CheckCabin(car, character):
     assert len(errors) == 12 and max(errors) < 1.0
 
 
+def CheckDriving(character, mesh, combat):
+    clips = combat.get_editor_property("robot_animations")
+    for key in ("drive_steer", "drive_throttle", "drive_brake", "drive_look_yaw", "drive_look_pitch"):
+        clip = clips.get_editor_property(key)
+        assert clip and clip.get_editor_property("skeleton") == mesh.skeleton, key
+
+    # Keep the aim fixed in world space. Vary both angles relative to the driver's seat.
+    grip = clips.get_editor_property("driver_grip")
+    wheel = Position(Evaluate(character, mesh), "hand_r")
+    errors = []
+    for yaw, roll in [(0, 0), (-92, 0), (112, 0), (-89, 10), (-56, -10), (56, 10), (98, -10)]:
+        character.set_actor_relative_rotation(ue.Rotator(yaw=yaw, roll=roll), False, True)
+        body = Evaluate(character, mesh)
+        wrist = body.get_socket_transform("hand_l", ue.RelativeTransformSpace.RTS_WORLD)
+        forward = ue.MathLibrary.get_right_vector((wrist.rotation * grip.rotation).rotator())
+        errors.append(math.degrees(math.acos(min(1.0, forward.x))))
+        assert math.dist(wheel, Position(body, "hand_r")) < 0.1
+    character.set_actor_relative_rotation(ue.Rotator(), False, True)
+    assert max(errors) < 0.1, errors
+
+    actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    weapon = actors.spawn_actor_from_class(ue.GVehicleWeapon, ue.Vector(0, 0, 1200), ue.Rotator(), True)
+    try:
+        pistol = ue.load_asset("/Game/Assets/M8Shooter/Weapons/DA_GM8Pistol")
+        weapon.set_editor_property("definition", pistol)
+        combat.set_editor_property("weapons", [weapon])
+        combat.set_editor_property("selected_weapon_index", 0)
+        now = combat.get_server_time()
+        weapon.set_editor_property("action_start_time", now - 0.5)
+        weapon.set_editor_property("reload_end_time", now + 0.5)
+        hands = []
+        for reloading in (False, True, False):
+            weapon.set_editor_property("reloading", reloading)
+            body = Evaluate(character, mesh)
+            hands.append(Position(body, "hand_l"))
+            assert math.dist(wheel, Position(body, "hand_r")) < 0.1
+        assert math.dist(hands[0], hands[1]) > 5 and math.dist(hands[0], hands[2]) < 0.1, hands
+        ue.log(f"RESULT Driver reload passed, maximum sight error {max(errors):.4f} degrees")
+    finally:
+        combat.set_editor_property("selected_weapon_index", -1)
+        combat.set_editor_property("weapons", [])
+        actors.destroy_actor(weapon)
+
+
+def CheckWeaponTracks():
+    for name in ("Pistol", "Rifle"):
+        weapon = ue.load_asset("/Game/Assets/M8Shooter/Weapons/DA_GM8" + name)
+        mesh = weapon.get_editor_property("mesh")
+        component = ue.SkeletalMeshComponent()
+        component.set_skeletal_mesh_asset(mesh)
+        sockets = [item.get_editor_property("socket") for item in weapon.get_editor_property("attachments")]
+        assert "OpticSocket" in map(str, sockets) and component.does_socket_exist("OpticSocket"), name
+        for key in ("weapon_fire", "weapon_reload", "weapon_empty_reload"):
+            clip = weapon.get_editor_property(key)
+            assert clip and clip.get_editor_property("skeleton") == mesh.skeleton, key
+            bone = "Slider" if key == "weapon_fire" else "Mag"
+            points = []
+            for step in range(21):
+                time = step * clip.get_play_length() / 20
+                pose = ue.AnimPoseExtensions.get_anim_pose_at_time(clip, time, ue.AnimPoseEvaluationOptions())
+                points.append(ue.AnimPoseExtensions.get_bone_pose(pose, bone, ue.AnimPoseSpaces.WORLD).translation)
+            assert max(p.distance(points[0]) for p in points) > 0.01, (name, key, bone)
+        ue.log(f"RESULT {name} optic socket, shot and reload tracks passed")
+
+
 def Run():
+    CheckWeaponTracks()
     actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
     car = Spawn(actors, "/Game/Blueprints/Vehicle/BP_GPlayerCar", ue.Vector(0, 0, 1000))
     character = Spawn(actors, "/Game/Blueprints/PlayerCharacter/BP_GFirstPersonCharacter", ue.Vector(400, 0, 1000))
