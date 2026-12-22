@@ -35,6 +35,9 @@ private:
 	TObjectPtr<UMaterialInterface> sunline;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> amber;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> paintedScrap;
 
 	UPROPERTY(Transient)

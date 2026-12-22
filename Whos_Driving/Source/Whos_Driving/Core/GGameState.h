@@ -39,6 +39,9 @@ public:
 	UFUNCTION()
 	void HandleEnemyDeath(int32 scrapPrice);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void PlayEnemyExplosion(FVector_NetQuantize location);
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnPlayerFinish();
 
@@ -160,6 +163,12 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
 	TObjectPtr<USoundBase> beepSound;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<USoundBase> finishSound;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<USoundBase> failureSound;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<USoundBase> enemyExplosionSound;
 	FTimerHandle beepTimer;
 	float beepElapsed = 0.0f;
 	float lastBeepInterval = 1.0f;

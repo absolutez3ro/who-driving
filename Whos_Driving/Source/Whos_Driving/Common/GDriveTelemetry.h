@@ -14,7 +14,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Speedometer", meta = (ClampMin = "0.01", ClampMax = "1.0"))
 	float baseSpeedFraction = 0.60f;
 
+	/** Time for the client display to follow a server velocity sample. Zero disables smoothing. */
+	UPROPERTY(EditDefaultsOnly, Category = "Speedometer", meta = (ClampMin = "0", ClampMax = "0.5", Units = "s"))
+	float clientSmoothing = 0.12f;
+
+	TWeakObjectPtr<class AGPlayerCar> sampledCar;
+	float displaySpeed = 0.f;
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& geometry, float deltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& args, const FGeometry& geometry, const FSlateRect& clip,
 		FSlateWindowElementList& elements, int32 layer, const FWidgetStyle& style, bool enabled) const override;
 };

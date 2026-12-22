@@ -10,8 +10,8 @@
 
 namespace
 {
-	TAutoConsoleVariable<int32> worldStyleMode(TEXT("wd.Style.Mode"), 2,
-		TEXT("World material: 0 off, 1 Painted Scrap, 2 Sunline (default)."));
+	TAutoConsoleVariable<int32> worldStyleMode(TEXT("wd.Style.Mode"), 3,
+		TEXT("World material: 0 off, 1 Painted Scrap, 2 original Sunline, 3 Amber (default)."));
 
 	TAutoConsoleVariable<bool> applyPaintToUI(TEXT("wd.Style.UI"), false,
 		TEXT("Apply Painted Scrap colour grading to the local screen UI."));
@@ -78,7 +78,7 @@ void UGPaintedScrapSubsystem::SetApplyToUI(bool enabled)
 
 void UGPaintedScrapSubsystem::UpdateWorldStyle()
 {
-	const int32 mode = FMath::Clamp(worldStyleMode.GetValueOnGameThread(), 0, 2);
+	const int32 mode = FMath::Clamp(worldStyleMode.GetValueOnGameThread(), 0, 3);
 	if (mode == lastStyle || !styleVolume.IsValid())
 	{
 		return;
@@ -94,12 +94,25 @@ void UGPaintedScrapSubsystem::UpdateWorldStyle()
 		return;
 	}
 
-	if (mode == 2 && !sunline)
+	if (mode == 3)
+	{
+		if (!amber)
+		{
+			amber = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Materials/PaintedScrap/M_Amber_PP.M_Amber_PP"));
+		}
+		if (amber)
+		{
+			volume->AddOrUpdateBlendable(amber.Get());
+			return;
+		}
+	}
+	if (mode >= 2 && !sunline)
 	{
 		sunline = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/Materials/PaintedScrap/M_Sunline_PP.M_Sunline_PP"));
 	}
-	if (mode == 2 && sunline)
+	if (mode >= 2 && sunline)
 	{
 		volume->AddOrUpdateBlendable(sunline.Get());
 		return;

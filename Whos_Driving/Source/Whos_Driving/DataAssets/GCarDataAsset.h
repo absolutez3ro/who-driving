@@ -163,9 +163,9 @@ public:
 	float BrokenEngineTorqueMultiplier;
 
 	UPROPERTY(EditAnywhere, Category = "Damage", meta = (ClampMax = "1.0", ClampMin = "0.0", ToolTip = "RPM multiplier of a broken engine"))
-	float BrokenEngineRPMMultiplier;
+	float BrokenEngineRPMMultiplier = 1.f;
 
-	UPROPERTY(EditAnywhere, Category = "Damage", meta = (ToolTip = "Maximum car speed with a broken engine (km/h)"))
+	UPROPERTY(EditAnywhere, Category = "Damage", meta = (ClampMin = "0", ToolTip = "Speed cap with a destroyed engine in km/h. Zero disables propulsion."))
 	float BrokenEngineMaxSpeed;
 
 	UPROPERTY(EditAnywhere, Category = "SkillCheck", meta = (ClampMin = "0.0", ClampMax = "100.0"))

@@ -136,6 +136,7 @@ private:
 	void NotifyStateChanged();
 	AWhos_DrivingCharacter* GetCharacter() const;
 	FTimerHandle reloadTimer;
+	TWeakObjectPtr<class UAudioComponent> reloadAudio;
 	float lastShotTime = -100.0f;
 	float nextShotTime = -100.0f;
 	TArray<TObjectPtr<UStaticMeshComponent>> attachmentMeshes;

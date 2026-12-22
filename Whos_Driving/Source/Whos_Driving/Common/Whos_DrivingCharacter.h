@@ -50,7 +50,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Input")
 	void UpdateVehicleLook(bool bFreeLook, float deltaSeconds);
 
-	FRotator GetVehicleAim() const { return FRotator(vehicleAimPitch, vehicleCameraYaw, 0.0); }
+	FRotator GetVehicleAim() const { return FRotator(vehicleAimPitch, vehicleAimYaw, 0.0); }
 
 	/** Returns the first person mesh **/
 	USkeletalMeshComponent* GetFirstPersonMesh() const
@@ -122,6 +122,11 @@ protected:
 
 	float cameraPitch = 0.0f;
 	float vehicleAimPitch = 0.0f;
+	/** Driver view only. ADS and weapon animation retain their original yaw range. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "92", ClampMax = "170", Units = "deg"))
+	float driverLookRight = 145.f;
+
+	float vehicleAimYaw = 0.f;
 	float vehicleCameraYaw = 0.0f;
 	bool bLookingAround = false;
 	FRotator freeLookOffset = FRotator::ZeroRotator;

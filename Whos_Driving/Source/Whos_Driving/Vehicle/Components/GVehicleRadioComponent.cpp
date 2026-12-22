@@ -269,6 +269,8 @@ void UGVehicleRadioComponent::FinishLoading(uint32 revision)
 	}
 	if (audioComponent)
 	{
+		const float* gain = trackGain.Find(radioState.track);
+		audioComponent->SetVolumeMultiplier(volume * (gain ? FMath::Clamp(*gain, 0.f, 2.f) : 1.f));
 		audioComponent->SetSound(loadedTrack);
 		RefreshPlayback();
 		// An inaudible one-shot SoundWave may be culled. Re-enter at the shared

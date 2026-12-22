@@ -17,6 +17,7 @@ struct FGArcadeHandlingInput
 	bool bReverse = false;
 	float torqueScale = 1.0f;
 	float speedScale = 1.0f;
+	float damagedSpeedLimitKmh = MAX_flt;
 	float grip = 1.0f;
 	float driveShare = 1.0f;
 	float brakeShare = 1.0f;

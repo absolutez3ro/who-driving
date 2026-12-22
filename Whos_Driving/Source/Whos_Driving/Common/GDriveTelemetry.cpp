@@ -17,6 +17,25 @@ void UGDriveTelemetry::NativeConstruct()
 	ForceVolatile(true);
 }
 
+void UGDriveTelemetry::NativeTick(const FGeometry& geometry, float deltaTime)
+{
+	Super::NativeTick(geometry, deltaTime);
+	const auto* controller = GetOwningPlayer<AGPlayerController>();
+	auto* car = controller ? controller->GetSeatedVehicle() : nullptr;
+	if (!IsValid(car) || car->HasAuthority())
+	{
+		sampledCar.Reset();
+		return;
+	}
+	// Physics corrections affect the local body velocity. Read direction and velocity from
+	// the same server snapshot, without replicating another speed or changing the chassis.
+	const FRepMovement& state = car->GetReplicatedMovement();
+	const float sample = FVector::DotProduct(state.LinearVelocity, state.Rotation.Vector()) * 0.036f;
+	const float alpha = clientSmoothing > 0.f ? 1.f - FMath::Exp(-deltaTime / clientSmoothing) : 1.f;
+	displaySpeed = sampledCar.Get() == car ? FMath::Lerp(displaySpeed, sample, alpha) : sample;
+	sampledCar = car;
+}
+
 int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& allotted, const FSlateRect& clip,
 	FSlateWindowElementList& elements, int32 layer, const FWidgetStyle& style, bool enabled) const
 {
@@ -29,7 +48,7 @@ int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& all
 	const bool hasHealth = controller && controller->GetCurrentHealth(health, maximum) && maximum > 0.f;
 	const float fraction = hasHealth ? FMath::Clamp(health / maximum, 0.f, 1.f) : 0.f;
 	const bool connected = IsValid(car);
-	const float speed = connected ? car->GetSpeed() : 0.f;
+	const float speed = !connected ? 0.f : (sampledCar.Get() == car ? displaySpeed : car->GetSpeed());
 	const float limit = state ? state->GetCollarSpeed() : 0.f;
 	const bool slow = connected && limit > 0.f && speed < limit;
 

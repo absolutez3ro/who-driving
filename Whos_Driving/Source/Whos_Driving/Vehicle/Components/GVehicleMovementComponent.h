@@ -157,7 +157,8 @@ protected:
 	float brokenSteeringWheelAngle;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage", meta = (ClampMax = "1.0", ClampMin = "0.0"))
-	float brokenEngineTorqueMultiplier;
+	float brokenEngineTorqueMultiplier = 0.5f;
+	float brokenEngineRPMMultiplier = 1.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
 	float brokenEngineMaxSpeed;

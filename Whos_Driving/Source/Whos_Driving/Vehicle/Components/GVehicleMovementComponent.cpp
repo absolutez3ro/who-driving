@@ -97,7 +97,8 @@ float UGVehicleMovementComponent::GetArcadeTorqueMultiplier() const
 
 float UGVehicleMovementComponent::GetArcadeRedlineMultiplier() const
 {
-	return baseMaxRPM > 0.0f ? GetUpgradedMaxRPM() / baseMaxRPM : 1.0f;
+	const float upgraded = baseMaxRPM > 0.0f ? GetUpgradedMaxRPM() / baseMaxRPM : 1.0f;
+	return upgraded * (bEngineBroken ? brokenEngineRPMMultiplier : 1.f);
 }
 
 float UGVehicleMovementComponent::GetArcadeSteeringLimit() const
@@ -205,8 +206,9 @@ void UGVehicleMovementComponent::BeginPlay()
 		OnRep_AccelerationLevel();
 		brokenWheelFrictionMultiplier = carData->BrokenWheelFrictionMultiplier;
 		brokenSteeringWheelAngle = carData->BrokenSteeringWheelAngle;
-		brokenEngineTorqueMultiplier = carData->BrokenEngineTorqueMultiplier;
-		brokenEngineMaxSpeed = carData->BrokenEngineMaxSpeed;
+		brokenEngineTorqueMultiplier = FMath::Clamp(carData->BrokenEngineTorqueMultiplier, 0.f, 1.f);
+		brokenEngineRPMMultiplier = FMath::Clamp(carData->BrokenEngineRPMMultiplier, 0.f, 1.f);
+		brokenEngineMaxSpeed = FMath::Max(0.f, carData->BrokenEngineMaxSpeed);
 	}
 }
 
@@ -391,6 +393,8 @@ void UGVehicleMovementComponent::SubscribeOnDelegates()
 	UGVehicleModuleComponent* moduleComponent = car->GetModuleComponent();
 	UGVehicleEngineModule* engine = Cast<UGVehicleEngineModule>(moduleComponent->FindModule("Engine"));
 	engine->OnEngineChangeState.AddDynamic(this, &UGVehicleMovementComponent::HandleEngineState);
+	// The initial replicated state can arrive before BeginPlay.
+	bEngineBroken = engine->IsDestroyed();
 	UGVehicleSteeringWheelModule* steeringWheel = Cast<UGVehicleSteeringWheelModule>(moduleComponent->FindModule("Steering_Wheel"));
 	steeringWheel->OnSteeringWheelChangeState.AddDynamic(this, &UGVehicleMovementComponent::HandleSteeringWheelState);
 	auto wheels = moduleComponent->GetModulesOfType<UGVehicleWheelModule>();
@@ -406,7 +410,7 @@ void UGVehicleMovementComponent::HandleEngineState(EGModuleState newState)
 	{
 		BreakEngine();
 	}
-	else if (newState == EGModuleState::Full)
+	else if (bEngineBroken)
 	{
 		RepairEngine();
 	}

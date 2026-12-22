@@ -537,6 +537,11 @@ float AGNewCommoncar::TakeDamage(float damageAmount, FDamageEvent const& damageE
 		if (currentHp <= 0)
 		{
 			int32 scrapPrice = FMath::RandRange(normalEnemyDropMin, normalEnemyDropMax);
+			// The car is destroyed this frame. Send the one-shot on the persistent game state.
+			if (auto* state = GetWorld()->GetGameState<AGGameState>())
+			{
+				state->PlayEnemyExplosion(GetActorLocation());
+			}
 			OnDeath.Broadcast(scrapPrice);
 			HandleDeath();
 		}

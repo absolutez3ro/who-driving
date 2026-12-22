@@ -60,6 +60,9 @@ public:
 	FDirectoryPath trackDirectory;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vehicle|Radio", meta = (ClampMin = "0", ClampMax = "1"))
 	float volume = 0.35f;
+	/** Optional per-song gain. Unlisted tracks use 1.0. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vehicle|Radio")
+	TMap<TSoftObjectPtr<USoundWave>, float> trackGain;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vehicle|Radio", meta = (ClampMin = "0"))
 	float innerRadius = 200.0f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vehicle|Radio", meta = (ClampMin = "1"))

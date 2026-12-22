@@ -2,11 +2,35 @@
 
 
 #include "Common/GShopPlayerController.h"
+#include "Camera/CameraActor.h"
+#include "EngineUtils.h"
+
+void AGShopPlayerController::AutoManageActiveCameraTarget(AActor* suggestedTarget)
+{
+	// The garage camera auto-activates for player zero only. All local players need
+	// the same authored view, including after a replicated pawn restart.
+	if (IsLocalController())
+	{
+		for (TActorIterator<ACameraActor> camera(GetWorld()); camera; ++camera)
+		{
+			if (camera->GetAutoActivatePlayerIndex() == 0)
+			{
+				SetViewTarget(*camera);
+				return;
+			}
+		}
+	}
+	Super::AutoManageActiveCameraTarget(suggestedTarget);
+}
 
 void AGShopPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 	GS = GetWorld()->GetGameState<AGGSShop>();
+	if (IsLocalController())
+	{
+		AutoManageActiveCameraTarget(GetViewTarget());
+	}
 }
 
 

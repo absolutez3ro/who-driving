@@ -56,11 +56,19 @@ FGArcadeHandlingOutput FGArcadeHandling::Update(const FGArcadeHandlingInput& inp
 	const float handbrake = input.bHandbrake && !bDrifting ? 1.0f : 0.0f;
 	const float brake = FMath::Max(handbrake, input.brake);
 	const float drive = input.drive * (1.0f - brake);
-	const float limit = (input.bReverse ? settings.ReverseSpeedKmh : settings.TopSpeedKmh * input.speedScale) / kmh;
+	const float gearLimit = input.bReverse ? settings.ReverseSpeedKmh : settings.TopSpeedKmh * input.speedScale;
+	const float limit = FMath::Min(gearLimit, input.damagedSpeedLimitKmh) / kmh;
 	const float speedFraction = FMath::Clamp(speed / FMath::Max(limit, 0.1f), 0.0f, 1.0f);
 	const float power = settings.Acceleration * input.torqueScale * input.driveShare * (input.bReverse ? 0.65f : 1.0f);
 	const float thrust = FMath::Min(power * (1.0f - 0.45f * speedFraction), FMath::Max(0.0f, limit - speed) * 3.0f);
-	const float resistance = settings.Braking * brake * input.brakeShare + settings.Coasting * (1.0f - drive) * (1.0f - brake);
+	float resistance = settings.Braking * brake * input.brakeShare + settings.Coasting * (1.0f - drive) * (1.0f - brake);
+	// A held throttle suppresses coasting even when the broken engine produces no thrust.
+	// Bleed off excess road speed without snapping the body or weakening manual braking.
+	if (speed * kmh > input.damagedSpeedLimitKmh)
+	{
+		const float drag = FMath::Max(settings.Coasting, 0.35f * settings.Braking);
+		resistance = FMath::Max(resistance, FMath::Min(drag, (speed - input.damagedSpeedLimitKmh / kmh) / deltaTime));
+	}
 	const FVector2D travel = input.velocity.GetSafeNormal();
 	const FVector2D engineDirection = FMath::Lerp(FVector2D(input.bReverse ? -1.0 : 1.0, 0.0), travel, driftWeight);
 	result.acceleration += engineDirection * (drive * thrust) - travel * FMath::Min(resistance, speed / deltaTime);
