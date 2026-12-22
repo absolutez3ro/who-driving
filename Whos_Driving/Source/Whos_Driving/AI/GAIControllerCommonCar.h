@@ -71,6 +71,11 @@ protected:
 	// Keeps pace with the player car and rams it. DriveAlongSpline stays available as the legacy driver.
 	FGChaseVehicleDriver chaseDriver;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<USoundBase> hitSound;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sound")
+	TObjectPtr<USoundBase> missSound;
+
 private:
 	// The sound of a shot that hit or missed, heard by every player.
 	void AnnounceShot(bool bHit);
@@ -89,8 +94,6 @@ private:
 	TArray<float> weights;
 	TArray<FName> moduleNames[6];
 	FTimerHandle shootDelayHandle;
-	TObjectPtr<USoundBase> hitSound;
-	TObjectPtr<USoundBase> missSound;
 	UPROPERTY(Transient)
 	TObjectPtr<AGPlayerCar> playerCarRef;
 
