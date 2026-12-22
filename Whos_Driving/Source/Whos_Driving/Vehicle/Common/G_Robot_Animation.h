@@ -45,6 +45,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person", meta = (ClampMin = "0"))
 	float chestClearance = 32.6f;
 
+	// Extra horizontal clearance in cm when a seated passenger looks down into the cabin.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person", meta = (ClampMin = "0", ClampMax = "18", Units = "cm"))
+	float passengerLookDownOffset = 12.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "First Person", meta = (ClampMin = "0", ClampMax = "1"))
 	float transferLookWeight = 0.65f;
 
@@ -79,7 +83,7 @@ public:
 	static constexpr float GripChangeAlpha = 0.15f;
 	// The gun is modelled along +Y. Both the mesh attachment and IK use this wrist frame.
 	static FTransform RightWristInGun();
-	FVector EyePosition(const FVector& head, const FVector& chest, double yaw) const;
+	FVector EyePosition(const FVector& head, const FVector& chest, const FRotator& aim, float passengerWeight) const;
 	bool CanDrive(const USkeleton* skeleton) const;
 	const FGRobotSeatClips* FindSeat(int32 seatIndex) const;
 	UAnimSequence* FindClip(int32 sourceSeat, int32 targetSeat) const;

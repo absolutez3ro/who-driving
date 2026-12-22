@@ -738,13 +738,15 @@ void UGVehicleCombatComponent::UpdateRobotView()
 	const FVector eyeMarker = body->GetSocketTransform(TEXT("fp_camera"), RTS_Actor).GetLocation();
 	USceneComponent* pivot = character->GetCameraRoot();
 	// Turning the independent view must not move the shot origin around the head.
-	const double yaw = IsLocallyOwned() && GetVehicle() ? character->GetVehicleAim().Yaw : pivot->GetRelativeRotation().Yaw;
-	FVector eye = robotAnimations->EyePosition(head, chest, yaw);
+	const FRotator aim = IsLocallyOwned() && GetVehicle() ? character->GetVehicleAim() : pivot->GetRelativeRotation();
+	const int32 seat = GetSeatIndex();
+	const float passengerWeight = seat > 0 ? 1.f - GetWindowAlpha() : 0.f;
+	FVector eye = robotAnimations->EyePosition(head, chest, aim, passengerWeight);
 	FRotator look = FRotator::ZeroRotator;
 	if (AGPlayerCar* vehicle = GetVehicle())
 	{
 		float progress = 0.0f;
-		const int32 target = vehicle->GetSeatingComponent()->GetTransferTarget(GetSeatIndex(), GetServerTime(), progress);
+		const int32 target = vehicle->GetSeatingComponent()->GetTransferTarget(seat, GetServerTime(), progress);
 		if (target != INDEX_NONE)
 		{
 			const float blend = FMath::Sin(PI * progress);

@@ -30,12 +30,14 @@ FTransform UGRobotAnimationSet::RightWristInGun()
 	return FTransform(orientation, FVector(-3.0, -9.1, -9.0));
 }
 
-FVector UGRobotAnimationSet::EyePosition(const FVector& head, const FVector& chest, double yaw) const
+FVector UGRobotAnimationSet::EyePosition(const FVector& head, const FVector& chest, const FRotator& aim, float passengerWeight) const
 {
-	FVector eye = head + FRotator(0, yaw, 0).RotateVector(eyeOffset);
+	const FRotator facing(0, aim.Yaw, 0);
+	FVector eye = head + facing.RotateVector(eyeOffset);
 	const double aboveChest = 1.0 - FMath::SmoothStep(24.0, 39.0, FVector::Dist2D(eye, chest));
 	eye.Z += aboveChest * FMath::Clamp(chest.Z + chestClearance - eye.Z, 0.0, 8.0);
-	return eye;
+	// Keep the normal eye height and use the same origin for the camera and weapon IK.
+	return eye + facing.Vector() * (passengerLookDownOffset * passengerWeight * FMath::SmoothStep(12.0, 55.0, -aim.Pitch));
 }
 
 bool UGRobotAnimationSet::CanDrive(const USkeleton* skeleton) const
@@ -127,6 +129,7 @@ private:
 	float throttle = 0.0f;
 	float brake = 0.0f;
 	FRotator view = FRotator::ZeroRotator;
+	float passengerWeight = 0.f;
 	float kick = 0.0f;
 	float reload = 0.0f;
 	bool leftGrip = false;
@@ -225,6 +228,7 @@ void FGRobotAnimationProxy::UpdateSeat(AWhos_DrivingCharacter* character, USkele
 	sequence = clip;
 	origin = row->poseOffset;
 	const float window = combat->GetWindowAlpha();
+	passengerWeight = seat > 0 ? 1.f - window : 0.f;
 	view = character->GetActorTransform().InverseTransformVectorNoScale(combat->GetAimDirection()).Rotation();
 	if ((seat == 0 || target == 0) && clips->CanDrive(clip->GetSkeleton()))
 	{
@@ -552,7 +556,7 @@ void FGRobotAnimationProxy::HoldWeapon(FPoseContext& output) const
 	{
 		return bodyToActor.TransformPosition(pose.GetComponentSpaceTransform(bone).GetLocation());
 	};
-	const FVector eye = bodyToActor.InverseTransformPosition(gripSet->EyePosition(inActor(head), inActor(chest), view.Yaw));
+	const FVector eye = bodyToActor.InverseTransformPosition(gripSet->EyePosition(inActor(head), inActor(chest), view, passengerWeight));
 	const FQuat look = bodyToActor.GetRotation().Inverse() * view.Quaternion();
 	const FVector low = pistol ? FVector(43, 12, -8) : FVector(37, 12, -6);
 	const FVector raised(pistol ? 41 : 36, 0, 0);
