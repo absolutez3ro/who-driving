@@ -46,6 +46,29 @@ bool FGArcadePlayerSetupTest::RunTest(const FString& parameters)
 }
 #endif
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGBrokenEngineTest, "WhosDriving.Vehicle.Handling.DestroyedEngine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGBrokenEngineTest::RunTest(const FString& parameters)
+{
+	FGArcadeHandling handling;
+	FGArcadeHandlingInput input;
+	input.drive = 1.f;
+	input.velocity.X = 50.f;
+	input.damagedSpeedLimitKmh = 5.f;
+	constexpr float dt = 1.f / 60.f;
+	for (int32 i = 0; i < 720; ++i)
+	{
+		input.velocity += handling.Update(input, {}, {}, dt).acceleration * dt;
+	}
+	TestTrue(TEXT("Throttle held from 180 km/h settles at cap"), FMath::IsNearlyEqual(input.velocity.X * 3.6, 5., .01));
+	input.damagedSpeedLimitKmh = 0.f;
+	TestTrue(TEXT("Zero cap still slows the car"), handling.Update(input, {}, {}, dt).acceleration.X < 0.);
+	input.damagedSpeedLimitKmh = MAX_flt;
+	TestTrue(TEXT("Repair restores drive"), handling.Update(input, {}, {}, dt).acceleration.X > 0.);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGArcadeHandlingTest, "WhosDriving.Vehicle.Handling.TurnAndDrift",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

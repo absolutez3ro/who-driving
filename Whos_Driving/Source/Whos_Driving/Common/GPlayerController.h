@@ -346,6 +346,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGInteractionFeedback> interactionFeedback;
+	/** Extra reach around the visible engine for repair only. Does not change weapon collision. */
+	UPROPERTY(EditDefaultsOnly, Category = "Vehicle|Repair", meta = (ClampMin = "0", ClampMax = "25", Units = "cm"))
+	float engineRepairMargin = 8.f;
+
+	bool bRepairPromptVisible = false;
+	bool bModuleStatusVisible = false;
 	TWeakObjectPtr<UGBoxComponent> lookedAtModule;
 	TWeakObjectPtr<AGPlayerCar> skillCheckVehicle;
 	FName skillCheckModule = NAME_None;

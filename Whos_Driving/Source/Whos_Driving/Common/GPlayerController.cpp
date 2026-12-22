@@ -49,7 +49,6 @@ void AGPlayerController::BeginPlay()
 	Super::BeginPlay();
 	TObjectPtr<UGGIWhosDriving> GI = GetWorld()->GetGameInstance<UGGIWhosDriving>();
 	skillCheckData = skillCheckDataCoop;
-	skillCheckData = skillCheckDataCoop;
 	if (GI)
 	{
 		if (GI->singlePlayer)
@@ -116,12 +115,15 @@ void AGPlayerController::Tick(float deltaTime)
 	{
 		OnModuleInfoUpdated.Broadcast(moduleId, currentHpInPercentage, moduleState, actualRepairCost);
 	}
-	if (bIsLookingOnModule != bFoundModule)
-	{
-		bIsLookingOnModule = bFoundModule;
-		OnLookingModuleChanged(bFoundModule);
-	}
+	bIsLookingOnModule = bFoundModule;
 	UpdateInteractionFeedback();
+	// WBP_ModuleStatus and the interaction prompt share the same space under the reticle.
+	const bool showStatus = bFoundModule && !(interactionFeedback && interactionFeedback->HasVisiblePrompt());
+	if (bModuleStatusVisible != showStatus)
+	{
+		bModuleStatusVisible = showStatus;
+		OnLookingModuleChanged(showStatus);
+	}
 }
 
 void AGPlayerController::SetupInputComponent()
@@ -207,7 +209,7 @@ void AGPlayerController::SetupInputComponent()
 
 void AGPlayerController::TryToCallSkillcheck()
 {
-	if (!CanRepairCurrentModule() || FindLookedAtModule() != lookedAtModule.Get())
+	if (!bRepairPromptVisible || !CanRepairCurrentModule() || FindLookedAtModule() != lookedAtModule.Get())
 	{
 		return;
 	}
@@ -564,7 +566,7 @@ bool AGPlayerController::GetCurrentHealth(float& outHealth, float& outMaxHealth)
 
 void AGPlayerController::RequestLookedAtSeat()
 {
-	if (!IsLocalController() || bSkillCheckActive || bKnockedOut || FindReviveTarget())
+	if (!IsLocalController() || bSkillCheckActive || bKnockedOut || bRepairPromptVisible || FindReviveTarget())
 	{
 		return;
 	}

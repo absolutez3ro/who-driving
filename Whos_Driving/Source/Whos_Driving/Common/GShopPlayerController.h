@@ -15,6 +15,7 @@ class WHOS_DRIVING_API AGShopPlayerController : public APlayerController
 {
 	GENERATED_BODY()
 	void BeginPlay() override;
+	void AutoManageActiveCameraTarget(AActor* suggestedTarget) override;
 private:
 	TObjectPtr<AGGSShop> GS;
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RPC's")

@@ -21,6 +21,7 @@ public:
 	UGInteractionFeedback();
 
 	void Show(UPrimitiveComponent* mesh, UBoxComponent* interactionBox, const FText& key, const FText& action);
+	bool HasVisiblePrompt() const;
 	void Clear();
 	void RemovePrompt();
 
@@ -28,7 +29,7 @@ protected:
 	void ModifyPostProcess(float deltaTime, float& blendWeight, FPostProcessSettings& settings) override;
 
 private:
-	void SetOutline(UPrimitiveComponent* mesh);
+	void SetOutline(UPrimitiveComponent* mesh, bool bRepair = false);
 	void CreatePrompt();
 	UStaticMeshComponent* GetOutlineBox(UBoxComponent& interactionBox);
 

@@ -626,9 +626,16 @@ void FGRobotAnimationProxy::AnimateWeapon(FCSPose<FCompactPose>& pose) const
 	}
 	const FTransform grip = pose.GetComponentSpaceTransform(hand);
 	const FQuat sight = FRotator(view.Pitch, view.Yaw + 90.0, 0.0).Quaternion();
-	const FVector pull = sight.RotateVector(FVector(-3.0 * kick - 12.0 * reload, (leftGrip ? 5.0 : -5.0) * reload,
-		1.0 * kick - 6.0 * reload));
-	const FQuat turn = FRotator(8.0 * kick + 18.0 * reload, 0.0, (leftGrip ? -32.0 : 32.0) * reload).Quaternion();
+	// Keep the aperture on the sight line in ADS. The actual aim already recoils on firing.
+	const float sightKick = gripSet ? kick * ads : 0.f;
+	const float hipKick = kick - sightKick;
+	FVector pull = sight.RotateVector(FVector(-3.0 * hipKick - 12.0 * reload, (leftGrip ? 5.0 : -5.0) * reload,
+		hipKick - 6.0 * reload));
+	if (sightKick > 0.f)
+	{
+		pull -= bodyToActor.InverseTransformVectorNoScale(view.Vector()) * (1.25 * sightKick);
+	}
+	const FQuat turn = FRotator(8.0 * hipKick + 18.0 * reload, 0.0, (leftGrip ? -32.0 : 32.0) * reload).Quaternion();
 	const FVector pole = pose.GetComponentSpaceTransform(bones.GetParentBoneIndex(hand)).GetLocation();
 	const FQuat orientation = (sight * turn * sight.Inverse() * grip.GetRotation()).GetNormalized();
 	ApplyArm(pose, {pole, grip.GetLocation() + pull, orientation, 1.0f, true}, name);

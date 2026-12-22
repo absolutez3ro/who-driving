@@ -40,7 +40,8 @@ void UGScrapWidget::NativeConstruct()
 	WidgetTree->ForEachWidget([](UWidget* widget)
 	{
 		auto* retainer = Cast<URetainerBox>(widget);
-		if (!retainer || !retainer->GetName().StartsWith(TEXT("Visor_"))) return;
+		// Respect the designer's Retain Render switch for each panel, including in PIE.
+		if (!retainer || !retainer->IsRetainRendering() || !retainer->GetName().StartsWith(TEXT("Visor_"))) return;
 		if (auto* effect = retainer->GetEffectMaterial())
 		{
 			// Compile only the common UI material on first use, never the level's shader queue.

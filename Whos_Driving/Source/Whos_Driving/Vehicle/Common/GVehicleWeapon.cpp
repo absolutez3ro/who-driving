@@ -8,6 +8,7 @@
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/AudioComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -352,8 +353,23 @@ void AGVehicleWeapon::OnRep_Reload()
 			mesh->SetPosition(definition->WeaponFire->GetPlayLength(), false);
 		}
 	}
+	if (bReloading && definition->ReloadSound && GetNetMode() != NM_DedicatedServer &&
+		!reloadAudio.IsValid() && GetCharacter())
+	{
+		const float elapsed = FMath::Max(0.f, GetCharacter()->GetCombatComponent()->GetServerTime() - actionStartTime);
+		if (elapsed < definition->ReloadSound->GetDuration())
+		{
+			reloadAudio = UGameplayStatics::SpawnSoundAttached(definition->ReloadSound, GetRootComponent(),
+				NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 1.f, 1.f, elapsed);
+		}
+	}
 	if (!bReloading)
 	{
+		if (reloadAudio.IsValid())
+		{
+			reloadAudio->FadeOut(0.04f, 0.f);
+			reloadAudio.Reset();
+		}
 		SetMagazineInHand(false, true, true);
 		SetMagazineInHand(false, true, false);
 	}

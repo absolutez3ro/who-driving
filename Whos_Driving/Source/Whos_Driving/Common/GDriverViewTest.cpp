@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GPlayerController.h"
 #include "GVehicleCombatComponent.h"
+#include "G_Robot_Animation.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 #include "Whos_DrivingCharacter.h"
@@ -81,6 +82,15 @@ bool CheckDriverView(float)
 		}
 		break;
 	case 180:
+		driver->DoAim(70.f, -65.f);
+		break;
+	case 196:
+		if (capture(TEXT("Dashboard.png")) < 10.0 || driver->GetVehicleAim().Pitch < UGRobotAnimationSet::MinPitch - 0.01)
+		{
+			UE_LOG(LogTemp, Error, TEXT("DriverViewQA dashboard view did not extend below the weapon limit"));
+		}
+		break;
+	case 206:
 		FPlatformMisc::RequestExit(false);
 		return false;
 	}

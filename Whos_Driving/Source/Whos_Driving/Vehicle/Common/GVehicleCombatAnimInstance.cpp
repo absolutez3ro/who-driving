@@ -125,7 +125,8 @@ void UGVehicleCombatAnimInstance::NativeUpdateAnimation(float deltaSeconds)
 		const float elapsed = now - combat->GetCosmeticShotTime();
 		if (elapsed >= 0.0f && elapsed < definition->RecoilRotationDuration)
 		{
-			const FVector recoil = definition->RecoilRotationCurve->GetVectorValue(elapsed) * definition->Recoil;
+			const float lift = GetSkelMeshComponent() == character->GetFirstPersonMesh() ? 1.f - combat->GetAimAlpha() : 1.f;
+			const FVector recoil = definition->RecoilRotationCurve->GetVectorValue(elapsed) * definition->Recoil * lift;
 			weaponRotation = FRotator(recoil.Y, recoil.Z, recoil.X);
 		}
 	}

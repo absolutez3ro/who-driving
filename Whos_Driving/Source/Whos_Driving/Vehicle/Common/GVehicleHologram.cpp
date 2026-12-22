@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Components/AudioComponent.h"
+#include "GGSShop.h"
 #include "Sound/SoundCue.h"
 
 namespace
@@ -160,7 +161,7 @@ void AGVehicleHologram::ApplyModuleStates(const TArray<FGVehicleModuleState>& mo
 
 void AGVehicleHologram::AddSoundInQueue(const FName& moduleId, const EGModuleState moduleState)
 {
-	if (moduleState == EGModuleState::Full)
+	if (moduleState == EGModuleState::Full || GetWorld()->GetGameState<AGGSShop>())
 	{
 		return;
 	}

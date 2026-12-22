@@ -2,6 +2,8 @@
 
 #include "GBoxComponent.h"
 #include "GInteractionFeedback.h"
+#include "GGameState.h"
+#include "GVehicleModuleComponent.h"
 #include "GPlayerCar.h"
 #include "GVehicleCombatComponent.h"
 #include "GVehicleSeatComponent.h"
@@ -11,6 +13,8 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/MeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
@@ -24,7 +28,7 @@ namespace
 		TInlineComponentArray<UMeshComponent*> meshes(&actor);
 		for (UMeshComponent* mesh : meshes)
 		{
-			if (mesh->GetFName() == name && mesh->IsVisible() && mesh->GetNumMaterials() > 0)
+			if (mesh->GetFName() == name && mesh->IsVisible() && !mesh->bHiddenInGame && mesh->GetNumMaterials() > 0)
 			{
 				return mesh;
 			}
@@ -78,14 +82,74 @@ UGBoxComponent* AGPlayerController::FindLookedAtModule() const
 	FVector origin;
 	FRotator rotation;
 	GetPlayerViewPoint(origin, rotation);
-	FCollisionQueryParams query(SCENE_QUERY_STAT(VehicleModuleLook), false, character);
-	if (IsValid(seatedVehicle))
+	const FVector end = origin + rotation.Vector() * 3000.0f;
+	if (!IsValid(seatedVehicle))
 	{
-		query.AddIgnoredComponent(seatedVehicle->GetMesh());
+		FCollisionQueryParams query(SCENE_QUERY_STAT(VehicleModuleLook), false, character);
+		FHitResult hit;
+		GetWorld()->LineTraceSingleByChannel(hit, origin, end, ECC_GameTraceChannel5, query);
+		return Cast<UGBoxComponent>(hit.GetComponent());
 	}
-	FHitResult hit;
-	GetWorld()->LineTraceSingleByChannel(hit, origin, origin + rotation.Vector() * 3000.0f, ECC_GameTraceChannel5, query);
-	return Cast<UGBoxComponent>(hit.GetComponent());
+
+	// InteractionTrace also blocks on cabin geometry. In a seat, test only our own module
+	// volumes, in their local space. A healthy steering wheel must not mask a broken engine.
+	const auto* seating = seatedVehicle->GetSeatingComponent();
+	const int32 seat = seating->GetCharacterSeat(driverCharacter);
+	UGBoxComponent* best = nullptr;
+	float bestTime = 1.f;
+	int32 bestPriority = -1;
+	double bestAlignment = -1.0;
+	for (UGBoxComponent* box : seatedVehicle->GetModuleHitBoxes())
+	{
+		if (!IsValid(box) || box->moduleId.IsNone() || box->GetOwner() != seatedVehicle)
+		{
+			continue;
+		}
+		FTransform transform = box->GetComponentTransform();
+		FBox bounds = FBox::BuildAABB(FVector::ZeroVector, box->GetUnscaledBoxExtent());
+		const bool isEngine = box->moduleId == TEXT("Engine");
+		if (isEngine || box->moduleId == TEXT("Steering_Wheel"))
+		{
+			// Aim at the visible part, including the open centre of the steering wheel.
+			const auto* part = isEngine ? seatedVehicle->GetRepairEngineMesh() : seatedVehicle->GetRepairSteeringMesh();
+			if (IsValid(part) && part->GetSkeletalMeshAsset())
+			{
+				transform = part->GetComponentTransform();
+				bounds = part->GetSkeletalMeshAsset()->GetImportedBounds().GetBox();
+			}
+			if (isEngine)
+			{
+				bounds = bounds.ExpandBy(engineRepairMargin);
+			}
+		}
+		FVector point, normal;
+		float time;
+		if (!FMath::LineExtentBoxIntersection(bounds, transform.InverseTransformPosition(origin),
+			transform.InverseTransformPosition(end), FVector::ZeroVector, point, normal, time))
+		{
+			continue;
+		}
+		const auto* module = seatedVehicle->GetModuleComponent()->FindModule(box->moduleId);
+		if (!module) continue;
+		// Prefer an available repair, then an affordable-in-future target, then inspection.
+		// Aim at the centre to choose between overlapping repair targets (wheel and engine).
+		int32 priority = 0;
+		if (!module->IsFull() && seating->CanRepairModuleFromSeat(seat, box->moduleId))
+		{
+			priority = GetWorld()->GetGameState<AGGameState>() && module->CanRepair() ? 2 : 1;
+		}
+		const double alignment = priority ? rotation.Vector().Dot(
+			(transform.TransformPosition(bounds.GetCenter()) - origin).GetSafeNormal()) : 0.0;
+		if (priority > bestPriority || (priority == bestPriority &&
+			(alignment > bestAlignment || (alignment == bestAlignment && time < bestTime))))
+		{
+			best = box;
+			bestTime = time;
+			bestPriority = priority;
+			bestAlignment = alignment;
+		}
+	}
+	return best;
 }
 
 bool AGPlayerController::GetModuleInfo(const UGBoxComponent* hitBox, FName& outModuleId,
@@ -234,6 +298,8 @@ FText AGPlayerController::GetInteractionKey(const UInputAction* action) const
 
 void AGPlayerController::UpdateInteractionFeedback()
 {
+	// Interact, revive and repair share F. Only the displayed action can start a repair.
+	bRepairPromptVisible = false;
 	if (!interactionFeedback && PlayerCameraManager)
 	{
 		interactionFeedback = Cast<UGInteractionFeedback>(PlayerCameraManager->AddNewCameraModifier(UGInteractionFeedback::StaticClass()));
@@ -311,8 +377,24 @@ void AGPlayerController::UpdateInteractionFeedback()
 	if (CanRepairCurrentModule())
 	{
 		UMeshComponent* mesh = FindInteractionMesh(*seatedVehicle, GetRepairMeshName(currentModule));
-		if (showPrompt(mesh, lookedAtModule.Get(), repairAction, LOCTEXT("Repair", "Починить")))
+		const int32 cost = seatedVehicle->GetModuleComponent()->FindModule(currentModule)->actualRepairCost;
+		bRepairPromptVisible = showPrompt(mesh, lookedAtModule.Get(), repairAction,
+			FText::Format(LOCTEXT("RepairWithCost", "Починить за {0} металла"), cost));
+		if (bRepairPromptVisible)
 		{
+			return;
+		}
+	}
+	else if (lookedAtModule.IsValid() && lookedAtModule->GetOwner() == seatedVehicle &&
+		CanRepairModuleFromCurrentSeat(currentModule))
+	{
+		const auto* module = seatedVehicle->GetModuleComponent()->FindModule(currentModule);
+		const auto* state = GetWorld()->GetGameState<AGGameState>();
+		if (module && !module->IsFull() && state && state->GetRepairParts() < module->actualRepairCost)
+		{
+			interactionFeedback->Show(FindInteractionMesh(*seatedVehicle, GetRepairMeshName(currentModule)),
+				lookedAtModule.Get(), FText::GetEmpty(), FText::Format(
+					LOCTEXT("NeedParts", "Недостаточно запчастей ({0}/{1})"), state->GetRepairParts(), module->actualRepairCost));
 			return;
 		}
 	}

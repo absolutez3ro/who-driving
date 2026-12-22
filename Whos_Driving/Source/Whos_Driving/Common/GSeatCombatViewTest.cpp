@@ -94,7 +94,7 @@ bool CheckSeatCombat(float dt)
 		{0,false,false}, {1,false,false}, {1,true,false}, {2,false,false}, {2,true,false},
 		{3,false,false}, {3,true,false}, {0,false,true}, {0,true,true}
 	};
-	enum class EStep { Seat, Equip, Hip, Press, Aim, Turn, Held, Fire, Release, Return, Travel };
+	enum class EStep { Seat, Equip, Hip, Press, Aim, Turn, Held, Fire, Recoil, Release, Return, Travel };
 	static EStep step = EStep::Seat;
 	static int32 index = 0;
 	static float time = -2;
@@ -220,6 +220,11 @@ bool CheckSeatCombat(float dt)
 	case EStep::Fire:
 		if (time < 3.05f) break;
 		pc->RequestFireStart();
+		step = EStep::Recoil;
+		break;
+	case EStep::Recoil:
+		if (time < 3.09f) break;
+		inspectView(TEXT("Recoil"), true);
 		step = EStep::Release;
 		break;
 	case EStep::Release:

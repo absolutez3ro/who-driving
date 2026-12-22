@@ -4,6 +4,8 @@
 #include "GGameState.h"
 #include "GPlayerCar.h"
 #include "GPlayerController.h"
+#include "Vehicle/ArcadePhysics/GArcadeVehicleComponent.h"
+#include "Vehicle/ArcadePhysics/GArcadeVehicleTuning.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Fonts/FontMeasure.h"
@@ -15,10 +17,29 @@ void UGDriveTelemetry::NativeConstruct()
 	ForceVolatile(true);
 }
 
-int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& geometry, const FSlateRect& clip,
+void UGDriveTelemetry::NativeTick(const FGeometry& geometry, float deltaTime)
+{
+	Super::NativeTick(geometry, deltaTime);
+	const auto* controller = GetOwningPlayer<AGPlayerController>();
+	auto* car = controller ? controller->GetSeatedVehicle() : nullptr;
+	if (!IsValid(car) || car->HasAuthority())
+	{
+		sampledCar.Reset();
+		return;
+	}
+	// Physics corrections affect the local body velocity. Read direction and velocity from
+	// the same server snapshot, without replicating another speed or changing the chassis.
+	const FRepMovement& state = car->GetReplicatedMovement();
+	const float sample = FVector::DotProduct(state.LinearVelocity, state.Rotation.Vector()) * 0.036f;
+	const float alpha = clientSmoothing > 0.f ? 1.f - FMath::Exp(-deltaTime / clientSmoothing) : 1.f;
+	displaySpeed = sampledCar.Get() == car ? FMath::Lerp(displaySpeed, sample, alpha) : sample;
+	sampledCar = car;
+}
+
+int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& allotted, const FSlateRect& clip,
 	FSlateWindowElementList& elements, int32 layer, const FWidgetStyle& style, bool enabled) const
 {
-	layer = Super::NativePaint(args, geometry, clip, elements, layer, style, enabled);
+	layer = Super::NativePaint(args, allotted, clip, elements, layer, style, enabled);
 
 	const auto* controller = GetOwningPlayer<AGPlayerController>();
 	auto* car = controller ? controller->GetSeatedVehicle() : nullptr;
@@ -27,7 +48,7 @@ int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& geo
 	const bool hasHealth = controller && controller->GetCurrentHealth(health, maximum) && maximum > 0.f;
 	const float fraction = hasHealth ? FMath::Clamp(health / maximum, 0.f, 1.f) : 0.f;
 	const bool connected = IsValid(car);
-	const float speed = connected ? car->GetSpeed() : 0.f;
+	const float speed = !connected ? 0.f : (sampledCar.Get() == car ? displaySpeed : car->GetSpeed());
 	const float limit = state ? state->GetCollarSpeed() : 0.f;
 	const bool slow = connected && limit > 0.f && speed < limit;
 
@@ -36,8 +57,12 @@ int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& geo
 	const FLinearColor amber(1.f, .46f, .012f);
 	const FLinearColor red(1.f, .022f, .006f);
 	const FLinearColor green(.034f, 1.f, .12f);
-	// Keep the dial, live arcs and needle in the same unprojected 320-unit coordinate system.
-	if (const UImage* dial = Cast<UImage>(GetWidgetFromName(TEXT("SpeedometerScreen"))))
+	// The designer image supplies the brush and transform for the entire painted instrument.
+	const UImage* dial = Cast<UImage>(GetWidgetFromName(TEXT("SpeedometerScreen")));
+	const FGeometry geometry = dial
+		? allotted.MakeChild(dial->GetRenderTransform().ToSlateRenderTransform(), dial->GetRenderTransformPivot())
+		: allotted;
+	if (dial)
 	{
 		FSlateDrawElement::MakeBox(elements, layer++, geometry.ToPaintGeometry(), &dial->GetBrush(),
 			ESlateDrawEffect::None, tint);
@@ -76,7 +101,9 @@ int32 UGDriveTelemetry::NativePaint(const FPaintArgs& args, const FGeometry& geo
 		}
 	}
 
-	constexpr float scaleKmh = 240.f;
+	const auto* arcade = connected ? car->FindComponentByClass<UGArcadeVehicleComponent>() : nullptr;
+	const float baseKmh = arcade ? arcade->GetTuningData().Handling.TopSpeedKmh : FGArcadeHandlingSettings{}.TopSpeedKmh;
+	const float scaleKmh = FMath::Max(1.f, baseKmh) / FMath::Clamp(baseSpeedFraction, 0.01f, 1.f);
 	const float needle = 138.f + 264.f * FMath::Clamp(FMath::Abs(speed) / scaleKmh, 0.f, 1.f);
 	arc(138.f, 138.f + 264.f * FMath::Clamp(limit / scaleKmh, 0.f, 1.f), 104.f, 8.f, red);
 	FSlateDrawElement::MakeLines(elements, ++layer, geometry.ToPaintGeometry(),

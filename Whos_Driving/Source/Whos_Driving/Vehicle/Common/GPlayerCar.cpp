@@ -218,8 +218,6 @@ void AGPlayerCar::InitWheels(const FObjectInitializer& objectInitializer)
 		hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 		hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
 		hitBox->SetGenerateOverlapEvents(false);
-
-		moduleHitBoxes.Add(hitBox);
 	}
 }
 
@@ -247,8 +245,6 @@ void AGPlayerCar::InitDoors(const FObjectInitializer& objectInitializer)
 		hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 		hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
 		hitBox->SetGenerateOverlapEvents(false);
-
-		moduleHitBoxes.Add(hitBox);
 	}
 }
 
@@ -270,8 +266,6 @@ void AGPlayerCar::InitSteeringWheel(const FObjectInitializer& objectInitializer)
 	hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
 	hitBox->SetGenerateOverlapEvents(false);
 	hitBox->SetRelativeLocation(FVector(70.0f, -59.0f, 105.0f));
-
-	moduleHitBoxes.Add(hitBox);
 }
 
 void AGPlayerCar::InitEngine(const FObjectInitializer& objectInitializer)
@@ -292,7 +286,6 @@ void AGPlayerCar::InitEngine(const FObjectInitializer& objectInitializer)
 	hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
 	hitBox->SetGenerateOverlapEvents(false);
-	moduleHitBoxes.Add(hitBox);
 }
 
 void AGPlayerCar::InitElectrician(const FObjectInitializer& objectInitializer)
@@ -313,7 +306,6 @@ void AGPlayerCar::InitElectrician(const FObjectInitializer& objectInitializer)
 	hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
 	hitBox->SetGenerateOverlapEvents(false);
-	moduleHitBoxes.Add(hitBox);
 }
 
 
@@ -467,6 +459,7 @@ void AGPlayerCar::ApplyWheelVisual(int32 wheelIndex, bool bDestroyed)
 void AGPlayerCar::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
+	GetComponents(moduleHitBoxes);
 
 	// The hologram can be recreated after the module states have already arrived.
 	hologramComponent->OnChildActorCreated().AddUObject(this, &AGPlayerCar::UpdateHologram);
@@ -505,7 +498,11 @@ void AGPlayerCar::BeginPlay()
 	TInlineComponentArray<USkeletalMeshComponent*> meshes(this);
 	for (USkeletalMeshComponent* mesh : meshes)
 	{
-		if (mesh->GetFName() == TEXT("partPrinterDrawer") && mesh->GetSkeletalMeshAsset())
+		if (mesh->GetFName() == TEXT("partEngine"))
+		{
+			repairEngineMesh = mesh;
+		}
+		else if (mesh->GetFName() == TEXT("partPrinterDrawer") && mesh->GetSkeletalMeshAsset())
 		{
 			ammoTray = mesh;
 			ammoTrayClosedLocation = mesh->GetRelativeLocation();
@@ -514,6 +511,10 @@ void AGPlayerCar::BeginPlay()
 		else if (mesh->GetSkeletalMeshAsset() && (mesh->GetFName() == TEXT("partSteeringWheel") ||
 			mesh->GetFName() == TEXT("partAcceleratorPedal") || mesh->GetFName() == TEXT("partBrakePedal")))
 		{
+			if (mesh->GetFName() == TEXT("partSteeringWheel"))
+			{
+				repairSteeringMesh = mesh;
+			}
 			// These three modular controls use the same smoothed inputs as the driver.
 			mesh->SetLeaderPoseComponent(nullptr, true);
 			mesh->SetAnimInstanceClass(UGSteeringWheelAnimInstance::StaticClass());
@@ -527,6 +528,11 @@ void AGPlayerCar::BeginPlay()
 		seatingComponent->LogRepairAccessProblems();
 		for (UGVehicleModule* module : moduleComponent->GetModules())
 		{
+			if (!moduleHitBoxes.ContainsByPredicate([module](const UGBoxComponent* box)
+				{ return box && box->moduleId == module->moduleId; }))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("No repair target for module %s on %s"), *module->moduleId.ToString(), *GetName());
+			}
 			module->OnDestroyedByDamage.AddUObject(seatingComponent, &UGVehicleSeatingComponent::ShakeOnModuleLost);
 		}
 	}

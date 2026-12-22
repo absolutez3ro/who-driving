@@ -156,8 +156,20 @@ void AGGameState::HandleEnemyDeath(int32 scrapPrice)
 	IncrementEnemiesKills();
 }
 
+void AGGameState::PlayEnemyExplosion_Implementation(FVector_NetQuantize location)
+{
+	if (enemyExplosionSound && GetNetMode() != NM_DedicatedServer)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, enemyExplosionSound, location);
+	}
+}
+
 void AGGameState::Multicast_OnPlayerFinish_Implementation()
 {
+	if (finishSound && !bRaceFailed && GetNetMode() != NM_DedicatedServer)
+	{
+		UGameplayStatics::PlaySound2D(this, finishSound);
+	}
 	RaceFinished = true;
 	const FString CurrentPackage = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
 	GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Red, FString::Printf(TEXT("names: %s, %s"), *CurrentPackage, *lastLevel.GetLongPackageName()));
@@ -399,6 +411,10 @@ void AGGameState::OnRep_RaceFailed()
 {
 	if (bRaceFailed)
 	{
+		if (failureSound && GetNetMode() != NM_DedicatedServer)
+		{
+			UGameplayStatics::PlaySound2D(this, failureSound);
+		}
 		OnRaceFailed.Broadcast(failureReason);
 		RaceFinished = true;
 	}

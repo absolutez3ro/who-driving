@@ -808,9 +808,13 @@ void UGArcadeVehicleComponent::UpdatePlayerHandling(const FGArcadeChassisFrame& 
 	input.brake = drivetrain.GetBrakeDemand();
 	input.bReverse = drivetrain.GetCurrentGear() < 0;
 	input.bHandbrake = vehicleInput.bHandbrake;
-	input.torqueScale = playerCarMovement->CanArcadeEngineDrive(speedKmh)
-		? engineTorqueMultiplier * playerCarMovement->GetArcadeTorqueMultiplier() : 0.0f;
+	input.torqueScale = engineTorqueMultiplier * playerCarMovement->GetArcadeTorqueMultiplier();
 	input.speedScale = playerCarMovement->GetArcadeRedlineMultiplier();
+	if (playerCarMovement->IsEngineBroken())
+	{
+		input.damagedSpeedLimitKmh = FMath::Min(playerCarMovement->GetBrokenEngineMaxSpeed(),
+			data.Handling.TopSpeedKmh * input.speedScale);
+	}
 	input.impactGrip = impactSlip.GetGripShare();
 	input.grip = input.driveShare = input.brakeShare = 0.0f;
 	for (int32 i = 0; i < wheelStates.Num(); ++i)
