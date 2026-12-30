@@ -521,7 +521,7 @@ void FGChaseVehicleDriver::Drive(AWheeledVehiclePawn& car, const AActor& player,
 	UGCarContactSubsystem* contacts = world->GetSubsystem<UGCarContactSubsystem>();
 	if (contacts)
 	{
-		slip.Hit(contacts->TakeKnock(*body), UGCarContactSubsystem::GetImpactSlipRules());
+		contacts->ApplyPendingImpactSlip(*body, slip);
 	}
 
 	slip.Tick(deltaTime);

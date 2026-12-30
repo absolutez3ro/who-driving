@@ -935,22 +935,30 @@ float UGVehicleCombatComponent::ApplyDamage(float amount, AController* instigato
 	if (!CanBeDamaged())
 	{
 		GetVehicle()->DamageModule(door->moduleId, applied);
+		return applied;
 	}
-	else
+	return ApplyExposedDamage(applied);
+}
+
+float UGVehicleCombatComponent::ApplyExposedDamage(float amount)
+{
+	if (!IsAuthority() || !FMath::IsFinite(amount) || amount <= 0.0f || health <= 0.0f)
 	{
-		health -= applied;
-		OnHealthUpdate.Broadcast(health, maxHealth);
-		Client_OnDamaged(applied);
-		lastDamageTime = GetServerTime();
-		if (health <= 0.0f)
-		{
-			CancelActions(true);
-			bInKnockout = true;
-			OnZeroHealth.Broadcast();
-			OnRep_Loadout();
-		}
-		GetOwner()->ForceNetUpdate();
+		return 0.0f;
 	}
+	const float applied = FMath::Min(amount, health);
+	health -= applied;
+	OnHealthUpdate.Broadcast(health, maxHealth);
+	Client_OnDamaged(applied);
+	lastDamageTime = GetServerTime();
+	if (health <= 0.0f)
+	{
+		CancelActions(true);
+		bInKnockout = true;
+		OnZeroHealth.Broadcast();
+		OnRep_Loadout();
+	}
+	GetOwner()->ForceNetUpdate();
 	return applied;
 }
 

@@ -4,6 +4,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Components/BoxComponent.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/WorldSettings.h"
+#include "Tests/AutomationCommon.h"
+#include "Vehicle/Collision/GCarContactSubsystem.h"
 
 namespace
 {
@@ -201,6 +206,78 @@ bool FGCarImpactSlipTest::RunTest(const FString& parameters)
 	FGCarImpactSlip none;
 	none.Hit(900.0f, off);
 	TestFalse(TEXT("With no loss allowed a knock changes nothing"), none.IsSlipping());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGCarImpactResponseTest, "WhosDriving.Vehicle.CarContact.ImpactResponse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGCarImpactResponseTest::RunTest(const FString& parameters)
+{
+	FTestWorldWrapper simulation;
+	if (!simulation.CreateTestWorld(EWorldType::Game))
+	{
+		simulation.ForwardErrorMessages(this);
+		return false;
+	}
+	UWorld* world = simulation.GetTestWorld();
+	world->GetWorldSettings()->DefaultGameMode = AGameModeBase::StaticClass();
+	if (!simulation.BeginPlayInTestWorld())
+	{
+		simulation.ForwardErrorMessages(this);
+		return false;
+	}
+
+	// Isolate the chassis response from suspension, steering and road friction.
+	UGCarContactSubsystem* contacts = world->GetSubsystem<UGCarContactSubsystem>();
+	auto spawnBody = [world, contacts](FVector position, FVector velocity, bool player)
+	{
+		AActor* car = world->SpawnActor<AActor>();
+		UBoxComponent* body = NewObject<UBoxComponent>(car);
+		car->SetRootComponent(body);
+		body->InitBoxExtent(FVector(265, 108, 30));
+		body->SetWorldLocation(position);
+		body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+		body->SetEnableGravity(false);
+		body->SetLinearDamping(0.f);
+		body->RegisterComponent();
+		body->SetMassOverrideInKg(NAME_None, 1600.f);
+		body->SetSimulatePhysics(true);
+		body->SetPhysicsLinearVelocity(velocity);
+		contacts->RegisterCar(*body, player);
+		return body;
+	};
+
+	// Equal masses, 10 m/s closing speed. A centred shunt should bring both near 5 m/s.
+	auto* rear = spawnBody(FVector(-630, 0, 0), FVector(1000, 0, 0), true);
+	auto* front = spawnBody(FVector::ZeroVector, FVector::ZeroVector, false);
+	// Sides meet near opposite ends of the chassis with 8 m/s of lateral closing speed.
+	auto* side = spawnBody(FVector(-400, 700, 0), FVector(0, 800, 0), false);
+	auto* target = spawnBody(FVector(0, 1000, 0), FVector::ZeroVector, true);
+	for (int32 frame = 0; frame < 18; ++frame)
+	{
+		simulation.TickTestWorld(1.f / 60.f);
+	}
+
+	const double rearSpeed = rear->GetPhysicsLinearVelocity().X;
+	const double frontSpeed = front->GetPhysicsLinearVelocity().X;
+	const double sideYaw = FMath::Abs(side->GetPhysicsAngularVelocityInDegrees().Z);
+	const double targetYaw = FMath::Abs(target->GetPhysicsAngularVelocityInDegrees().Z);
+	FGCarImpactSlip tyres;
+	contacts->ApplyPendingImpactSlip(*target, tyres);
+	AddInfo(FString::Printf(TEXT("Shunt %.1f / %.1f cm/s, side hit %.1f / %.1f deg/s, grip %.2f"),
+		rearSpeed, frontSpeed, sideYaw, targetYaw, tyres.GetGripShare()));
+	TestTrue(TEXT("A shunt transfers momentum without launching the car ahead"), FMath::Abs(frontSpeed - 500.) < 50.);
+	TestTrue(TEXT("The bumpers separate slowly"), FMath::Abs(frontSpeed - rearSpeed) < 40.);
+	FGCarImpactSlip frontTyres;
+	contacts->ApplyPendingImpactSlip(*front, frontTyres);
+	TestFalse(TEXT("A straight shunt keeps lateral grip"), frontTyres.IsSlipping());
+	TestTrue(TEXT("The side hit displaces the target"), target->GetPhysicsLinearVelocity().Y > 100.);
+	TestTrue(TEXT("An offset hit turns both cars without spinning them around"),
+		sideYaw > 5. && sideYaw < 60. && targetYaw > 5. && targetYaw < 60.);
+	TestTrue(TEXT("Tyres retain most of their grip during a side hit"), tyres.GetGripShare() > 0.6f && tyres.IsSlipping());
+	tyres.Tick(0.45f);
+	TestFalse(TEXT("Steering grip recovers promptly"), tyres.IsSlipping());
 	return true;
 }
 

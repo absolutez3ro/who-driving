@@ -145,27 +145,34 @@ FTransform AGEnemySpawner::FindTransformToSpawn(int32 ind, int32 total)
 
 void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 {
+	if (waves.IsEmpty() || waveIndex < 0)
+	{
+		return;
+	}
+
 	lastCheckpoint = waveIndex;
-	int32 actualIndex = FMath::Min(waveIndex + wavesKilled, waves.Num()-1);
-	collectiveHp[actualIndex]=0;
+	const int32 actualIndex = FMath::Min(waveIndex + wavesKilled, waves.Num() - 1);
+	collectiveHp[actualIndex] = 0;
 	maxCollectiveHp[actualIndex] = 0;
-	int32 wavePoints = 1;
-	FSpawnPresenceRow wavePresence;
-	wavePresence.busPresence = false;
-	wavePresence.commonCarPresence = false;
-	if (waves.IsValidIndex(actualIndex)&& presenceTable.IsValidIndex(actualIndex))
+
+	// Legacy waves specify exact counts. An explicitly configured row with no
+	// allowed enemies still means an empty wave.
+	if (presenceTable.IsEmpty())
 	{
-		wavePoints = waves[actualIndex];
-		wavePresence = presenceTable[actualIndex];
-	}
-	else
-	{
-		if (waves.Num() != 0 && presenceTable.Num()!=0 )
+		const int32 cars = enemyCarClass ? FMath::Max(0, waves[actualIndex]) : 0;
+		const int32 buses = busCarClass && spawnerData->busWaves.IsValidIndex(actualIndex)
+			? FMath::Max(0, spawnerData->busWaves[actualIndex]) : 0;
+		const int32 total = cars + buses;
+		for (int32 index = 0; index < total; ++index)
 		{
-			wavePoints = waves.Last();
-			wavePresence = presenceTable.Last();
+			SpawnEnemy(index < cars ? enemyCarClass : busCarClass, index, total, actualIndex);
 		}
+		return;
 	}
+
+	int32 wavePoints = waves[actualIndex];
+	const FSpawnPresenceRow& wavePresence = presenceTable.IsValidIndex(actualIndex)
+		? presenceTable[actualIndex] : presenceTable.Last();
 	TArray<TSubclassOf<AGNewCommoncar>> enemiesToSpawn;
 
 	TArray<int32> spawnableEnemies;
@@ -173,18 +180,18 @@ void AGEnemySpawner::SpawnWave_Implementation(int32 waveIndex)
 	{	
 		// constructing possible enemies
 		spawnableEnemies.Empty();
-		if (wavePresence.commonCarPresence && wavePoints>= commonCarPrice)
+		if (wavePresence.commonCarPresence && enemyCarClass && commonCarPrice > 0 && wavePoints >= commonCarPrice)
 		{
 			spawnableEnemies.Add(commonCarPrice);
 		}
-		if (wavePresence.busPresence && wavePoints >= busPrice)
+		if (wavePresence.busPresence && busCarClass && busPrice > 0 && wavePoints >= busPrice)
 		{
 			spawnableEnemies.Add(busPrice);
 		}
 		// randoming a price
-		if (spawnableEnemies.Num()==0)
+		if (spawnableEnemies.IsEmpty())
 		{
-			return;
+			break;
 		}
 		int32 enemyPrice = spawnableEnemies[FMath::RandRange(0, spawnableEnemies.Num()-1)];
 		if (enemyPrice==commonCarPrice)
@@ -220,6 +227,10 @@ void AGEnemySpawner::SpawnEnemy(TSubclassOf<AGNewCommoncar> carClass, int32 ind,
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
 	TObjectPtr<AGNewCommoncar> enemy = GetWorld()->SpawnActor<AGNewCommoncar>(carClass, SpawnTransform, Params);
+	if (!IsValid(enemy))
+	{
+		return;
+	}
 	if (waveIndex == INDEX_NONE)
 	{
 		enemy->myWaveNumber = 0;

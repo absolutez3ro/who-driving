@@ -49,6 +49,9 @@ public:
 	// Uses an animated weapon socket when available, otherwise a local offset on the vehicle.
 	virtual FVector GetShotMuzzleLocation() const;
 
+	// Turrets may reject a visible point outside their mechanical limits.
+	virtual bool TryAimAt(const FVector& point) { return true; }
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|VFX")
 	TSubclassOf<AGEnemyTracer> TracerClass;
 

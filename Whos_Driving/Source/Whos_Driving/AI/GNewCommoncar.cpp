@@ -18,6 +18,7 @@
 #include "GGIWhosDriving.h"
 #include "Physics/PhysicsInterfaceCore.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Vehicle/Collision/GCarContactSubsystem.h"
 #include "NiagaraFunctionLibrary.h"
@@ -183,6 +184,15 @@ void AGNewCommoncar::RestoreWheelQueryHitboxes()
 		}
 
 		FBodyInstance* wheelBody = mesh->Bodies[bodyIndex];
+		// The skeletal mesh overrides body-level collision with the chassis profile.
+		// Restrict each wheel shape too, or a moving wheel acts as a solid kinematic obstacle.
+		if (const UBodySetup* wheelSetup = wheelBody->GetBodySetup())
+		{
+			for (int32 shape = 0; shape < wheelSetup->AggGeom.GetElementCount(); ++shape)
+			{
+				wheelBody->SetShapeCollisionEnabled(shape, ECollisionEnabled::QueryOnly);
+			}
+		}
 		wheelBody->SetResponseToChannel(ECC_Visibility, ECR_Block);
 		wheelBody->SetInstanceSimulatePhysics(false);
 	}
@@ -461,19 +471,10 @@ void AGNewCommoncar::OnChassisHit(UPrimitiveComponent* hitComponent, AActor* oth
 		return;
 	}
 
+	// Chaos has already transferred the impulse at the contact point.
 	bLandedRam = true;
-	// A small extra push makes a deliberate hit readable. Apply it in the COM plane so a side hit
-	// can yaw the player at the contact point without adding a vertical kick or roll from the assist.
-	const FVector center = otherComponent->GetCenterOfMass();
-	FVector point = center + (hit.ImpactPoint - center).GetClampedToMaxSize2D(210.0);
-	point.Z = center.Z;
-	const float extraSpeed = FMath::Min(hitSpeed * (bSide ? 0.45f : 0.25f), bSide ? 140.0f : 100.0f);
-	if (otherComponent->IsSimulatingPhysics())
-	{
-		otherComponent->AddImpulseAtLocation(push * (playerMass * extraSpeed), point);
-	}
-	UE_LOG(LogChaseImpact, Log, TEXT("%s landed %s: contact %.0f cm/s, assist %.0f cm/s"),
-		*GetName(), bSide ? TEXT("slam") : TEXT("shunt"), hitSpeed, extraSpeed);
+	UE_LOG(LogChaseImpact, Log, TEXT("%s landed %s: contact %.0f cm/s"),
+		*GetName(), bSide ? TEXT("slam") : TEXT("shunt"), hitSpeed);
 }
 
 void AGNewCommoncar::Tick(float deltaTime)
@@ -512,6 +513,7 @@ void AGNewCommoncar::MulticastShotFired_Implementation(FVector_NetQuantize targe
 	}
 
 	FActorSpawnParameters spawnParameters;
+	spawnParameters.Owner = this;
 	spawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	const FVector muzzle = GetShotMuzzleLocation();
 	if (AGEnemyTracer* tracer = world->SpawnActor<AGEnemyTracer>(

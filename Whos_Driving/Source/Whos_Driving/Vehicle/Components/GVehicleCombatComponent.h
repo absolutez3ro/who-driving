@@ -72,6 +72,8 @@ public:
 	void CancelActions(bool bResetWindow);
 	void SeatChanged();
 	float ApplyDamage(float amount, AController* instigatorController);
+	// The authoritative trace already tested doors and chassis before reaching the player.
+	float ApplyExposedDamage(float amount);
 	void ApplyShotRecoil(float amount);
 	void RecordCosmeticShot();
 	// Weapons report their replicated state here, so listeners only ever deal with the selected weapon.

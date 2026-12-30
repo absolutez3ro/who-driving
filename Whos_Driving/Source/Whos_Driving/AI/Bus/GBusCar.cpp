@@ -1,6 +1,7 @@
 #include "AI/Bus/GBusCar.h"
 
 #include "AI/Bus/GBusAnimInstance.h"
+#include "AI/Bus/GBusAim.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -12,6 +13,8 @@ void AGBusCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AGBusCar, gunState);
+	DOREPLIFETIME(AGBusCar, gunTarget);
+	DOREPLIFETIME(AGBusCar, gunAimOffset);
 	DOREPLIFETIME(AGBusCar, bGunOnLeftSide);
 }
 
@@ -64,7 +67,31 @@ void AGBusCar::FollowChassisPose()
 	}
 }
 
-void AGBusCar::SetGun(EGBusGunState newState, bool bOnLeftSide)
+bool AGBusCar::GetGunAim(FRotator& aim) const
+{
+	aim = FRotator::ZeroRotator;
+	if (!IsValid(gunTarget) || !GetMesh())
+	{
+		return false;
+	}
+
+	const FVector point = gunTarget->GetActorTransform().TransformPosition(gunAimOffset);
+	return GBusAim::Solve(GetMesh()->GetComponentTransform().InverseTransformPosition(point), bGunOnLeftSide, aim);
+}
+
+bool AGBusCar::TryAimAt(const FVector& point)
+{
+	FRotator aim;
+	if (!IsValid(gunTarget) || !GetMesh() ||
+		!GBusAim::Solve(GetMesh()->GetComponentTransform().InverseTransformPosition(point), bGunOnLeftSide, aim))
+	{
+		return false;
+	}
+	gunAimOffset = gunTarget->GetActorTransform().InverseTransformPosition(point);
+	return true;
+}
+
+void AGBusCar::SetGun(EGBusGunState newState, bool bOnLeftSide, AActor* target)
 {
 	if (!HasAuthority())
 	{
@@ -75,6 +102,12 @@ void AGBusCar::SetGun(EGBusGunState newState, bool bOnLeftSide)
 	if (newState != EGBusGunState::Stowed)
 	{
 		bGunOnLeftSide = bOnLeftSide;
+		if (IsValid(target) && target->GetRootComponent() &&
+			(gunTarget != target || newState == EGBusGunState::Deployed))
+		{
+			gunAimOffset = target->GetActorTransform().InverseTransformPosition(target->GetRootComponent()->Bounds.Origin);
+		}
+		gunTarget = target;
 	}
 }
 

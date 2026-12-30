@@ -36,12 +36,32 @@ float UGCommonEnemyDataAsset::GetTargetWeight(EGEnemyShotTarget target) const
 	case EGEnemyShotTarget::BaseHealth:
 		return BaseHealthWeight;
 
+	case EGEnemyShotTarget::Other:
+		return OtherModuleWeight;
+
 	default:
 		return 0.0f;
 	}
 }
 
+FGEnemyAimRule UGCommonEnemyDataAsset::ModuleAim(FName id, EGEnemyShotTarget group) const
+{
+	if (const auto* rule = ModuleAimOverrides.Find(id))
+	{
+		return *rule;
+	}
+	FGEnemyAimRule rule;
+	rule.Weight = GetTargetWeight(group);
+	return rule;
+}
+
+FGEnemyAimRule UGCommonEnemyDataAsset::PlayerAim(int32 seat) const
+{
+	const auto* rule = SeatAimOverrides.Find(seat);
+	return rule ? *rule : CrewAim;
+}
+
 bool UGCommonEnemyDataAsset::IsInHitRange(const FVector& from, const FVector& target) const
 {
-	return FVector::DistSquared(from, target) <= FMath::Square(hitRange);
+	return hitRange > 0.0f && FVector::DistSquared(from, target) <= FMath::Square(hitRange);
 }

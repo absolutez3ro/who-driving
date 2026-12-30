@@ -27,6 +27,8 @@ class AWhos_DrivingCharacter : public ACharacter
 
 public:
 	AWhos_DrivingCharacter();
+	UBoxComponent* GetCombatHead() const { return combatHead; }
+	UBoxComponent* GetCombatBody() const { return combatBody; }
 	float TakeDamage(float damageAmount, const FDamageEvent& damageEvent, AController* eventInstigator, AActor* damageCauser) override;
 
 	UFUNCTION(BlueprintPure, Category = "Combat")

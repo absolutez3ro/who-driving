@@ -17,7 +17,6 @@ class UGCommonEnemyDataAsset;
 class USplineComponent;
 class AAGSplineActor;
 class UChaosVehicleMovementComponent;
-class AWhos_DrivingCharacter;
 
 
 UCLASS()
@@ -59,7 +58,13 @@ public:
 	TObjectPtr<USplineComponent> splineComponent;
 
 protected:
-	// One shot at the player car or its crew, by the combat numbers of the data asset. False when this car is done shooting for good.
+	AGPlayerCar* GetPlayerCarTarget() const
+	{
+		return playerCarRef.Get();
+	}
+
+	bool CanContinueShooting() const;
+	// Returns true only when a ray was fired.
 	bool FireShot();
 
 	// Starts the wait for the next shot.
@@ -72,31 +77,19 @@ protected:
 	FGChaseVehicleDriver chaseDriver;
 
 private:
-	// The sound and directional tracer of a shot that hit or missed, seen by every player.
-	void AnnounceShot(bool bHit, const AActor* targetActor);
-
 	void StopCar();
 	void DriveAlongSpline(float DeltaSeconds);
 	void SetPlayerRef();
-	bool TraceShot();
 	float allowedDistanceFromPlayer;
 
 	// Seconds between two shots.
 	float fireRate = 1;
-	float hitChance = 1;
-	float minDamage = 1;
-	float maxDamage = 1;
-	TArray<float> weights;
-	TArray<FName> moduleNames[6];
 	FTimerHandle shootDelayHandle;
-	TObjectPtr<USoundBase> hitSound;
-	TObjectPtr<USoundBase> missSound;
 	UPROPERTY(Transient)
 	TObjectPtr<AGPlayerCar> playerCarRef;
 
 	// Seconds until the next search for the player car while there is none.
 	float playerSearchDelay = 0.0f;
-	TArray<TWeakObjectPtr<AWhos_DrivingCharacter>> playerCharacters;
 	// Base distance ahead of the car to aim at (cm)
 	float lookAheadDistance = 800.f;
 	// Extra look-ahead per unit of speed (seconds). Faster = look further ahead

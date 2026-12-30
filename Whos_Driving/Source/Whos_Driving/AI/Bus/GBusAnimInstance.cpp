@@ -1,6 +1,7 @@
 #include "AI/Bus/GBusAnimInstance.h"
 
 #include "AI/Bus/GBusCar.h"
+#include "AI/Bus/GBusAim.h"
 #include "AI/GCommonCarAnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
@@ -77,6 +78,7 @@ namespace
 
 			samples.Reset();
 			wheels.Reset();
+			aimWeight = 0.0f;
 
 			const USkeletalMeshComponent* mesh = instance->GetSkelMeshComponent();
 			const AGBusCar* bus = Cast<AGBusCar>(instance->GetOwningActor());
@@ -101,6 +103,11 @@ namespace
 			}
 
 			AdvanceGun(*bus, deltaSeconds);
+			if (aimWeight > 0.0f)
+			{
+				yawBone = mesh->GetBoneIndex(TEXT("Gun_Yaw"));
+				pitchBone = mesh->GetBoneIndex(TEXT("Gun_Pitch"));
+			}
 			GEnemyWheelAnim::ReadWheels(Cast<UChaosWheeledVehicleMovementComponent>(bus->GetVehicleMovementComponent()), *mesh, wheels);
 		}
 
@@ -110,6 +117,22 @@ namespace
 			for (const FGBusClipSample& sample : samples)
 			{
 				ApplyClip(output, *sample.clip, sample.time);
+			}
+
+			if (aimWeight > 0.0f && yawBone != INDEX_NONE && pitchBone != INDEX_NONE)
+			{
+				const FBoneContainer& bones = output.Pose.GetBoneContainer();
+				const auto yaw = bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(yawBone));
+				const auto pitch = bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(pitchBone));
+				if (yaw.IsValid() && pitch.IsValid())
+				{
+					FQuat fork = output.Pose[yaw].GetRotation();
+					for (auto parent = bones.GetParentBoneIndex(yaw); parent.IsValid(); parent = bones.GetParentBoneIndex(parent))
+					{
+						fork = output.Pose[parent].GetRotation() * fork;
+					}
+					GBusAim::Apply(gunAim * aimWeight, turretSide == 0, fork, output.Pose[yaw], output.Pose[pitch]);
+				}
 			}
 
 			GEnemyWheelAnim::ApplyWheels(output, wheels);
@@ -161,6 +184,17 @@ namespace
 			if (bDeploys || turretTime > 0.0f)
 			{
 				AddSample(turretDeploy[turretSide], turretRetract[turretSide], bDeploys, turretLength > 0.0f ? turretTime / turretLength : 1.0f);
+			}
+
+			// Frames 22..30: the carriage is stationary and only the barrel is extending.
+			// Hold the last direction on retract and ease back to neutral before the slide moves.
+			if (turretLength > 0.0f)
+			{
+				aimWeight = FMath::SmoothStep(22.0f / 30.0f, 1.0f, turretTime / turretLength);
+				if (bDeploys && aimWeight > 0.0f)
+				{
+					bus.GetGunAim(gunAim);
+				}
 			}
 
 			const bool bShoots = bus.GetGunState() == EGBusGunState::Firing && bDeploys && turretTime >= turretLength - busGunOutSlack;
@@ -283,6 +317,11 @@ namespace
 
 		// The side the gun is on or was last on: 0 left, 1 right.
 		int32 turretSide = 0;
+
+		int32 yawBone = INDEX_NONE;
+		int32 pitchBone = INDEX_NONE;
+		FRotator gunAim = FRotator::ZeroRotator;
+		float aimWeight = 0.0f;
 
 		EGBusGunClip gunClip = EGBusGunClip::None;
 		float gunTime = 0.0f;

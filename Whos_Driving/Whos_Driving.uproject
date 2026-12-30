@@ -33,7 +33,6 @@
 				"CoreUObject"
 			]
 		}
-
 	],
 	"Plugins": [
 		{
@@ -81,6 +80,10 @@
 		},
 		{
 			"Name": "SteamSockets",
+			"Enabled": true
+		},
+		{
+			"Name": "PythonScriptingBackport",
 			"Enabled": true
 		}
 	]

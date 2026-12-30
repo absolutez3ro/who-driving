@@ -22,7 +22,11 @@ public:
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// Server only. The side is kept while the gun is stowed, so the door that was open is the one that shuts.
-	void SetGun(EGBusGunState newState, bool bOnLeftSide);
+	void SetGun(EGBusGunState newState, bool bOnLeftSide, AActor* target);
+
+	// Returns the limited pose even when the target is beyond the mechanical stops.
+	bool GetGunAim(FRotator& aim) const;
+	bool TryAimAt(const FVector& point) override;
 
 	EGBusGunState GetGunState() const
 	{
@@ -97,4 +101,11 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bGunOnLeftSide = true;
+
+	// Clients track the same moving car without streaming world positions every frame.
+	UPROPERTY(Replicated)
+	TObjectPtr<AActor> gunTarget;
+
+	UPROPERTY(Replicated)
+	FVector_NetQuantize10 gunAimOffset = FVector::ZeroVector;
 };

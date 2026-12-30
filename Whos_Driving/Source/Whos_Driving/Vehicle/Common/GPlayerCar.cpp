@@ -6,6 +6,8 @@
 #include "GSteeringWheelAnimInstance.h"
 #include "Vehicle/ArcadePhysics/GArcadeVehicleComponent.h"
 #include "GVehicleAudioComponent.h"
+#include "Vehicle/Components/GVehicleMirrorComponent.h"
+#include "Vehicle/Components/GVehicleInstrumentsComponent.h"
 #include "GVehicleSeatComponent.h"
 #include "GVehicleRadioComponent.h"
 #include "GVehicleSeatingComponent.h"
@@ -55,6 +57,8 @@ AGPlayerCar::AGPlayerCar(const FObjectInitializer& objectInitializer) : Super(ob
 {
 	moduleComponent = CreateDefaultSubobject<UGVehicleModuleComponent>(TEXT("VehicleModules"));
 	vehicleAudio = CreateDefaultSubobject<UGVehicleAudioComponent>(TEXT("VehicleAudio"));
+	CreateDefaultSubobject<UGVehicleMirrorComponent>(TEXT("VehicleMirrors"));
+	CreateDefaultSubobject<UGVehicleInstrumentsComponent>(TEXT("Instruments"));
 	driverSeat = CreateDefaultSubobject<USceneComponent>(TEXT("Driver seat"));
 	driverSeat->SetupAttachment(GetRootComponent());
 	hologramComponent = CreateDefaultSubobject<UChildActorComponent>(TEXT("Hologram"));
@@ -212,12 +216,9 @@ void AGPlayerCar::InitWheels(const FObjectInitializer& objectInitializer)
 
 		UGBoxComponent* hitBox = CreateDefaultSubobject<UGBoxComponent>(FName(*FString::Printf(TEXT("CombatWheel%d"), i)));
 		hitBox->moduleId = moduleId;
+		hitBox->AimGroup = EGEnemyShotTarget::Wheels;
 		hitBox->SetupAttachment(GetMesh());
 		hitBox->InitBoxExtent(FVector(40.0f, 20.0f, 40.0f));
-		hitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-		hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
-		hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
-		hitBox->SetGenerateOverlapEvents(false);
 
 		moduleHitBoxes.Add(hitBox);
 	}
@@ -241,12 +242,9 @@ void AGPlayerCar::InitDoors(const FObjectInitializer& objectInitializer)
 
 		UGBoxComponent* hitBox = CreateDefaultSubobject<UGBoxComponent>(FName(*FString::Printf(TEXT("CombatDoor%d"), i)));
 		hitBox->moduleId = moduleId;
+		hitBox->AimGroup = EGEnemyShotTarget::Doors;
 		hitBox->SetupAttachment(GetMesh());
 		hitBox->InitBoxExtent(FVector(40.0f, 20.0f, 40.0f));
-		hitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-		hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
-		hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
-		hitBox->SetGenerateOverlapEvents(false);
 
 		moduleHitBoxes.Add(hitBox);
 	}
@@ -263,12 +261,9 @@ void AGPlayerCar::InitSteeringWheel(const FObjectInitializer& objectInitializer)
 
 	UGBoxComponent* hitBox = objectInitializer.CreateDefaultSubobject<UGBoxComponent>(this, TEXT("CombatSteeringWheel"));
 	hitBox->moduleId = moduleId;
+	hitBox->AimGroup = EGEnemyShotTarget::Steering;
 	hitBox->SetupAttachment(GetMesh());
 	hitBox->InitBoxExtent(FVector(20.0f, 20.0f, 25.0f));
-	hitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
-	hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
-	hitBox->SetGenerateOverlapEvents(false);
 	hitBox->SetRelativeLocation(FVector(70.0f, -59.0f, 105.0f));
 
 	moduleHitBoxes.Add(hitBox);
@@ -285,13 +280,10 @@ void AGPlayerCar::InitEngine(const FObjectInitializer& objectInitializer)
 
 	UGBoxComponent* hitBox = objectInitializer.CreateDefaultSubobject<UGBoxComponent>(this, TEXT("CombatEngine"));
 	hitBox->moduleId = moduleId;
+	hitBox->AimGroup = EGEnemyShotTarget::Engine;
 	hitBox->SetupAttachment(GetMesh());
 	hitBox->InitBoxExtent(FVector(80.0f, 80.0f, 40.0f));
 	hitBox->SetRelativeLocation(FVector(205.0f, -4.0f, 110.0f));
-	hitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
-	hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
-	hitBox->SetGenerateOverlapEvents(false);
 	moduleHitBoxes.Add(hitBox);
 }
 
@@ -306,13 +298,10 @@ void AGPlayerCar::InitElectrician(const FObjectInitializer& objectInitializer)
 
 	UGBoxComponent* hitBox = objectInitializer.CreateDefaultSubobject<UGBoxComponent>(this, TEXT("CombatElectrician"));
 	hitBox->moduleId = moduleId;
+	hitBox->AimGroup = EGEnemyShotTarget::Electronics;
 	hitBox->SetupAttachment(GetMesh());
 	hitBox->InitBoxExtent(FVector(15.0f, 11.0f, 15.0f));
 	hitBox->SetRelativeLocation(FVector(-30.0f, -1.0f, 85.0f));
-	hitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	hitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
-	hitBox->SetCollisionResponseToChannel(ECC_GameTraceChannel5, ECR_Block);
-	hitBox->SetGenerateOverlapEvents(false);
 	moduleHitBoxes.Add(hitBox);
 }
 

@@ -9,7 +9,7 @@ struct FGCarContactRules
 	float friction = 0.12f;
 
 	// Bounce between two car bodies, 0..1.
-	float restitution = 0.1f;
+	float restitution = 0.0f;
 
 	// A contact that pushes this much along the cars' up axis is one car lying on the other; it is left as it is. 0..1.
 	float maxClimb = 0.8f;
@@ -20,14 +20,13 @@ struct FGCarContactRules
 	// Share of its tipping leverage a hit keeps: 0 leaves the cars flat, 1 leaves the hit where it landed.
 	float rollShare = 0.25f;
 
-	// Share of the turning a hit gives the cars, 0..1. The player car has its own: with a car leaning on its nose and another
-	// driving into its tail it would be spun off the road by two light touches.
-	float spinShare = 1.0f;
-	float playerSpinShare = 0.5f;
+	// Scale inverse inertia only during contact. Off-centre hits still turn both cars.
+	float spinShare = 0.14f;
+	float playerSpinShare = 0.12f;
 
 	// How many times heavier the player car counts against another car: when it drives into that car, and when that car drives into it.
 	// Side by side with neither pushing harder it is half-way between the two. 1: it weighs what it weighs.
-	float playerRamWeight = 1.5f;
+	float playerRamWeight = 1.0f;
 	float playerHoldWeight = 1.0f;
 
 	// Difference between the speeds two cars close in at, cm/s, at which one of them is fully the one driving in.

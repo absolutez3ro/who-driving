@@ -1,5 +1,5 @@
 #include "GVehicleImpactShake.h"
-#include "GVehicleModule.h"
+#include "GVehicleDoorModule.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
@@ -17,7 +17,7 @@ bool FGVehicleFeedbackTest::RunTest(const FString& parameters)
 	TestTrue(TEXT("Faster impacts shake harder"), light > 0.f && heavy > light);
 	TestEqual(TEXT("High speed is capped"), UGVehicleImpactShake::ImpactScale(5000.f), 1.f);
 
-	auto* module = NewObject<UGVehicleModule>();
+	auto* module = NewObject<UGVehicleDoorModule>();
 	int32 count = 0;
 	const auto handle = module->OnDestroyedByDamage.AddLambda([&count]() { ++count; });
 	module->ApplyDamage(60.f);

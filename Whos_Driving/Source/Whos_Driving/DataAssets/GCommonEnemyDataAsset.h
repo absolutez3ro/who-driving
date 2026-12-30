@@ -5,23 +5,9 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "AI/Chase/GChaseTypes.h"
+#include "GEnemyAim.h"
 #include "GCommonEnemyDataAsset.generated.h"
 
-// What a shot at the player car can land on. The enemy controller keeps its module groups in this order.
-enum class EGEnemyShotTarget : uint8
-{
-	Wheels,
-	Doors,
-	Steering,
-	Engine,
-	Electronics,
-	BaseHealth,
-	Count
-};
-
-/**
- * 
- */
 UCLASS()
 class WHOS_DRIVING_API UGCommonEnemyDataAsset : public UDataAsset
 {
@@ -30,8 +16,11 @@ public:
 	// Seconds between two shots: FireRate, or one second when FireRate is not set.
 	float GetShotInterval() const;
 
-	// How often a shot lands on that part of the player car, against the other parts.
+	// Default aim weight for a module category.
 	float GetTargetWeight(EGEnemyShotTarget target) const;
+
+	FGEnemyAimRule ModuleAim(FName id, EGEnemyShotTarget group) const;
+	FGEnemyAimRule PlayerAim(int32 seat) const;
 
 	// True when a target at that place is close enough to shoot at from the other one.
 	bool IsInHitRange(const FVector& from, const FVector& target) const;
@@ -71,8 +60,32 @@ public:
 	// Seconds between two shots.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
 	float FireRate;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
+	// Probability of aiming precisely. Even an inaccurate ray may hit a different exposed part.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim", meta = (ClampMin = "0", ClampMax = "1", DisplayName = "Precise Shot Chance"))
 	float HitChance;
+
+	// Half angle for shots that are not precise.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim", meta = (ClampMin = "0", ClampMax = "90", Units = "deg"))
+	float SpreadDegrees = 7.0f;
+
+	// Centre is always tested first. Extra probes are fractions of the local box half extents.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim")
+	TArray<FVector> ExtraAimPoints = { FVector(0, 0, 0.75), FVector(0, 0, -0.75) };
+
+	// Replaces the category weight for a particular combat box module ID.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim")
+	TMap<FName, FGEnemyAimRule> ModuleAimOverrides;
+
+	// Default rule for each living player, regardless of how many body hitboxes they have.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim")
+	FGEnemyAimRule CrewAim;
+
+	// Current seat index, or -1 on foot. Rules follow the seat when players swap.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim")
+	TMap<int32, FGEnemyAimRule> SeatAimOverrides;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Aim", meta = (ClampMin = "0"))
+	float OtherModuleWeight = 1.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
 	float MinDamage;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
@@ -81,7 +94,8 @@ public:
 	float WheelWeight;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
 	float DoorWeight;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
+	// Serialized for old assets only. An unassigned chassis hit is cover.
+	UPROPERTY()
 	float BaseHealthWeight;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "combat")
 	float SteeringWeight;

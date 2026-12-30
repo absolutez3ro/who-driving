@@ -12,8 +12,7 @@ class UPrimitiveComponent;
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FGOnCarRammed, UPrimitiveComponent* /*rammer*/, UPrimitiveComponent* /*target*/, float /*speed*/);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FGOnWallRammed, UPrimitiveComponent* /*rammer*/, float /*speed*/);
 
-// Makes car bodies meet the way cars do in an arcade chase: a hit shoves and turns a car but does not tip it, lift it or bounce it,
-// two cars side by side slide along each other, and the player car counts as the heavier of the two.
+// Upright cars exchange momentum along the road plane and slide along each other's sides.
 // The rules are FGCarContactRules; the wd.Car.* console variables change them while the game runs.
 UCLASS()
 class WHOS_DRIVING_API UGCarContactSubsystem : public UTickableWorldSubsystem
@@ -34,12 +33,8 @@ public:
 	// Called on the game thread after the physics step in which the ram happened.
 	FGOnCarRammed OnCarRammed;
 	FGOnWallRammed OnWallRammed;
-	// The hardest knock the car has taken from another car or a wall since this was last asked: the change of speed it gave the car, cm/s.
-	// 0 when there was none. Whoever drives the car asks every frame and loosens its tyres by it. See FGCarImpactSlip.
-	float TakeKnock(const UPrimitiveComponent& body);
-
-	// How a knock loosens the tyres, with the wd.Car.ImpactSlip* console variables applied.
-	static FGCarImpactSlipRules GetImpactSlipRules();
+	// Consume this frame's tyre grip losses once per car, including simultaneous car and wall hits.
+	void ApplyPendingImpactSlip(const UPrimitiveComponent& body, FGCarImpactSlip& slip);
 
 	void Deinitialize() override;
 	void Tick(float deltaTime) override;
@@ -58,8 +53,9 @@ private:
 		FVector travel = FVector::ZeroVector;
 		double travelTime = 0.0;
 
-		// The hardest knock since TakeKnock, cm/s.
-		float knock = 0.0f;
+		// Largest speed changes since the last driving update, cm/s.
+		float lateralKnock = 0.0f;
+		float wallKnock = 0.0f;
 		float impactSpeed = 0.f;
 		double nextShakeTime = 0.0;
 	};

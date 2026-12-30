@@ -26,7 +26,7 @@ namespace
 
 	TAutoConsoleVariable<int32> contactVariable(
 		TEXT("wd.Car.Contact"), 1,
-		TEXT("1: car bodies meet by the arcade rules (no tipping, climbing or bouncing; sliding sides; the rammer is heavier). 0: plain physics."));
+		TEXT("1: apply car contact rules for sliding, bounce and rotation. 0: plain physics."));
 
 	TAutoConsoleVariable<float> frictionVariable(
 		TEXT("wd.Car.ContactFriction"), defaultRules.friction,
@@ -143,14 +143,14 @@ namespace
 	struct FGCarContactOutput : public Chaos::FSimCallbackOutput
 	{
 		TArray<FGCarContactRam> rams;
-		TArray<FGCarContactKnock> knocks;
+		TArray<FGCarContactKnock> lateralKnocks;
 		TArray<FGCarContactKnock> wallKnocks;
 		TArray<FGCarContactKnock> impacts;
 
 		void Reset()
 		{
 			rams.Reset();
-			knocks.Reset();
+			lateralKnocks.Reset();
 			wallKnocks.Reset();
 			impacts.Reset();
 		}
@@ -181,7 +181,7 @@ private:
 	void ReportImpact(Chaos::FContactPairModifier& pair, const FGCarContactCar* firstCar, const FGCarContactCar* secondCar);
 	void ModifyCarContact(Chaos::FContactPairModifier& pair, const FGCarContactCar& firstCar, const FGCarContactCar& secondCar);
 	void ModifyWallContact(Chaos::FContactPairModifier& pair, const FGCarContactCar& car, int32 carIndex);
-	void TellKnock(const FGCarContactCar& car, double speed);
+	void TellLateralKnock(const FGCarContactCar& car, double speed);
 
 	// The last list the game thread sent; it sends one every frame, but a physics step can run without a new one.
 	TArray<FGCarContactCar> cars;
@@ -369,7 +369,7 @@ void FGCarContactCallback::ModifyCarContact(Chaos::FContactPairModifier& pair, c
 	float secondClosing = 0.0f;
 	GCarContact::GetClosingSpeeds(firstVelocity, secondVelocity, push, travel, firstClosing, secondClosing);
 
-	// The player car counts as the heavier one: more so when it is the one driving in.
+	// The default multipliers preserve each car's actual mass.
 	float firstScale = 1.0f;
 	float secondScale = 1.0f;
 	if (firstCar.bPlayerCar != secondCar.bPlayerCar)
@@ -393,13 +393,15 @@ void FGCarContactCallback::ModifyCarContact(Chaos::FContactPairModifier& pair, c
 		return;
 	}
 
-	// The lighter of the two takes the larger share of the speed they meet at.
+	// A straight shunt changes speed without breaking lateral grip. A T-bone can
+	// push the target sideways while the striking car stays aligned with its tyres.
 	const double firstLightness = first->InvM() * firstScale;
 	const double secondLightness = second->InvM() * secondScale;
-	if (firstLightness + secondLightness > 0.0)
+	if (meetingSpeed > 0.0 && firstLightness + secondLightness > 0.0)
 	{
-		TellKnock(firstCar, meetingSpeed * firstLightness / (firstLightness + secondLightness));
-		TellKnock(secondCar, meetingSpeed * secondLightness / (firstLightness + secondLightness));
+		const double impulse = meetingSpeed * (1.0 + rules.restitution) / (firstLightness + secondLightness);
+		TellLateralKnock(firstCar, impulse * firstLightness * FMath::Abs(push.Dot(first->GetQ().GetRightVector())));
+		TellLateralKnock(secondCar, impulse * secondLightness * FMath::Abs(push.Dot(second->GetQ().GetRightVector())));
 	}
 
 	const int32 rammer = GCarContact::GetRammer(firstClosing, secondClosing, rules);
@@ -412,11 +414,11 @@ void FGCarContactCallback::ModifyCarContact(Chaos::FContactPairModifier& pair, c
 	}
 }
 
-void FGCarContactCallback::TellKnock(const FGCarContactCar& car, double speed)
+void FGCarContactCallback::TellLateralKnock(const FGCarContactCar& car, double speed)
 {
 	if (speed > 0.0)
 	{
-		FGCarContactKnock& knock = GetProducerOutputData_Internal().knocks.AddDefaulted_GetRef();
+		FGCarContactKnock& knock = GetProducerOutputData_Internal().lateralKnocks.AddDefaulted_GetRef();
 		knock.car = car.particleId;
 		knock.speed = static_cast<float>(speed);
 	}
@@ -444,15 +446,9 @@ void FGCarContactCallback::ModifyWallContact(Chaos::FContactPairModifier& pair, 
 
 	// The wall does not give: the car loses all the speed it drives into it with. The normal points from the second body to the first.
 	const double towardsWall = FVector::DotProduct(pair.GetParticleVelocity(carIndex), pair.GetWorldNormal(deepest)) * (carIndex == 0 ? -1.0 : 1.0);
-	if (pair.GetSeparation(deepest) <= towardsWall * GetDeltaTime_Internal())
+	if (towardsWall > 0.0 && pair.GetSeparation(deepest) <= towardsWall * GetDeltaTime_Internal())
 	{
-		TellKnock(car, towardsWall);
-		if (towardsWall>0.0f && car.bPlayerCar)
-		{
-			FGCarContactKnock& knock = GetProducerOutputData_Internal().wallKnocks.AddDefaulted_GetRef();
-			knock.car = car.particleId;
-			knock.speed = static_cast<float>(towardsWall);
-		}
+		GetProducerOutputData_Internal().wallKnocks.Add({car.particleId, static_cast<float>(towardsWall)});
 	}
 }
 
@@ -496,32 +492,37 @@ void UGCarContactSubsystem::SetTravelDirection(const UPrimitiveComponent& body, 
 	}
 }
 
-float UGCarContactSubsystem::TakeKnock(const UPrimitiveComponent& body)
+void UGCarContactSubsystem::ApplyPendingImpactSlip(const UPrimitiveComponent& body, FGCarImpactSlip& slip)
 {
 	FGCarBody* car = bodies.FindByPredicate([&body](const FGCarBody& known)
 	{
 		return known.body == &body;
 	});
 
-	const float knock = car ? car->knock : 0.0f;
-	if (car)
+	if (!car || (car->lateralKnock <= 0.f && car->wallKnock <= 0.f))
 	{
-		car->knock = 0.0f;
+		return;
 	}
-
-	return knock;
-}
-
-FGCarImpactSlipRules UGCarContactSubsystem::GetImpactSlipRules()
-{
-	FGCarImpactSlipRules slipRules;
 	const float loss = FMath::Max(impactSlipVariable.GetValueOnGameThread(), 0.0f);
 	const float time = FMath::Max(impactSlipTimeVariable.GetValueOnGameThread(), 0.0f);
-	slipRules.minimumLoss = FMath::Min(slipRules.minimumLoss * loss, 1.0f);
-	slipRules.maximumLoss = FMath::Min(slipRules.maximumLoss * loss, 1.0f);
-	slipRules.minimumTime *= time;
-	slipRules.maximumTime *= time;
-	return slipRules;
+	auto apply = [&slip, loss, time](float& speed, FGCarImpactSlipRules rules)
+	{
+		rules.minimumLoss = FMath::Min(rules.minimumLoss * loss, 1.0f);
+		rules.maximumLoss = FMath::Min(rules.maximumLoss * loss, 1.0f);
+		rules.minimumTime *= time;
+		rules.maximumTime *= time;
+		slip.Hit(speed, rules);
+		speed = 0.f;
+	};
+
+	// Two moving cars give way together. Keep enough grip to steer through the hit.
+	FGCarImpactSlipRules side;
+	side.minimumLoss = 0.08f;
+	side.maximumLoss = 0.35f;
+	side.minimumTime = 0.12f;
+	side.maximumTime = 0.4f;
+	apply(car->lateralKnock, side);
+	apply(car->wallKnock, FGCarImpactSlipRules{});
 }
 
 UGCarContactSubsystem::FGCarBody* UGCarContactSubsystem::FindCar(int32 particleId)
@@ -609,21 +610,26 @@ void UGCarContactSubsystem::Tick(float deltaTime)
 				car->impactSpeed = FMath::Max(car->impactSpeed, report.speed);
 			}
 		}
-		for (const FGCarContactKnock& report : output->knocks)
+		for (const FGCarContactKnock& report : output->lateralKnocks)
 		{
 			if (FGCarBody* car = FindCar(report.car))
 			{
-				car->knock = FMath::Max(car->knock, report.speed);
-
+				car->lateralKnock = FMath::Max(car->lateralKnock, report.speed);
 			}
 		}
 		for (const FGCarContactKnock& report : output->wallKnocks)
 		{
-			UPrimitiveComponent* car = FindBody(report.car);
-			if (!car)
+			FGCarBody* body = FindCar(report.car);
+			if (!body)
 			{
 				continue;
 			}
+			body->wallKnock = FMath::Max(body->wallKnock, report.speed);
+			if (!body->bPlayerCar)
+			{
+				continue;
+			}
+			UPrimitiveComponent* car = body->body.Get();
 			FGWallRam* known = recentWallRams.FindByPredicate([car](const FGWallRam& ram)
 				{
 					return ram.car == car;

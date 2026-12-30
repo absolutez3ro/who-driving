@@ -136,7 +136,7 @@ void UGArcadeVehicleComponent::TickComponent(float deltaTime, ELevelTick tickTyp
 	// A knock loosens the tyres for a moment, so the car goes where the knock sends it instead of shrugging it off.
 	if (UGCarContactSubsystem* contacts = UGCarContactSubsystem::Get(this))
 	{
-		impactSlip.Hit(contacts->TakeKnock(*chassis), UGCarContactSubsystem::GetImpactSlipRules());
+		contacts->ApplyPendingImpactSlip(*chassis, impactSlip);
 	}
 
 	

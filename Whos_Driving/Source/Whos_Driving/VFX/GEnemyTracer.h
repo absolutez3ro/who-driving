@@ -29,21 +29,23 @@ public:
 	float TrailLength = 3200.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Tracer", meta = (ClampMin = "1", Units = "cm"))
-	float CoreLength = 900.0f;
+	float CoreLength = 2400.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Tracer", meta = (ClampMin = "0.1", Units = "cm"))
-	float CoreRadius = 2.0f;
+	float CoreRadius = 4.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Tracer", meta = (ClampMin = "0.1", Units = "cm"))
-	float GlowRadius = 8.0f;
+	float GlowRadius = 15.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Tracer", meta = (ClampMin = "0.1", Units = "cm"))
-	float FlashRadius = 12.0f;
+	float FlashRadius = 40.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Tracer", meta = (ClampMin = "0.01", Units = "s"))
-	float FadeOutTime = 0.055f;
+	float FadeOutTime = 0.095f;
 
 private:
+	void UpdateVisuals();
+
 	static void SetSegment(UStaticMeshComponent* mesh, const FVector& from, const FVector& to,
 		float radius, const FVector& cameraLocation);
 

@@ -1,5 +1,6 @@
 #include "VFX/GEnemyTracer.h"
 
+#include "AI/GNewCommoncar.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -21,6 +22,7 @@ AGEnemyTracer::AGEnemyTracer()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 	bReplicates = false;
 	SetActorEnableCollision(false);
 
@@ -28,10 +30,13 @@ AGEnemyTracer::AGEnemyTracer()
 	SetRootComponent(tracerRoot);
 	glow = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Soft orange light"));
 	core = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("White hot core"));
-	flash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Traveling light flash"));
+	flash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Muzzle flash"));
 	glow->SetupAttachment(tracerRoot);
 	core->SetupAttachment(tracerRoot);
 	flash->SetupAttachment(tracerRoot);
+	// Keep the pale core visible through the wider orange layer at all viewing angles.
+	core->SetTranslucentSortPriority(1);
+	flash->SetTranslucentSortPriority(2);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> tracerMaterial(
@@ -62,10 +67,6 @@ AGEnemyTracer::AGEnemyTracer()
 	flashLight->SetLightColor(FLinearColor(1.0f, 0.18f, 0.015f));
 	flashLight->SetIntensity(0.0f);
 	flashLight->SetVisibility(false);
-
-	glowMaterial = glow->CreateDynamicMaterialInstance(0);
-	coreMaterial = core->CreateDynamicMaterialInstance(0);
-	flashMaterial = flash->CreateDynamicMaterialInstance(0);
 }
 
 void AGEnemyTracer::InitializeShot(const FVector& from, const FVector& to)
@@ -85,30 +86,31 @@ void AGEnemyTracer::InitializeShot(const FVector& from, const FVector& to)
 	SetActorTickEnabled(true);
 	SetLifeSpan(distance / FMath::Max(Speed, 1.0f) + FadeOutTime + 1.0f);
 
+	glowMaterial = glow->CreateDynamicMaterialInstance(0);
+	coreMaterial = core->CreateDynamicMaterialInstance(0);
+	flashMaterial = flash->CreateDynamicMaterialInstance(0);
 	if (coreMaterial)
 	{
-		coreMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(45.0f, 24.0f, 6.0f, 1.0f));
-		coreMaterial->SetScalarParameterValue(TEXT("Opacity"), 0.95f);
+		coreMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(26.0f, 14.0f, 3.5f, 1.0f));
 		coreMaterial->SetScalarParameterValue(TEXT("EdgeSoftness"), 3.0f);
-		coreMaterial->SetScalarParameterValue(TEXT("LengthSoftness"), 0.45f);
-		coreMaterial->SetScalarParameterValue(TEXT("TrailFalloff"), 0.7f);
+		coreMaterial->SetScalarParameterValue(TEXT("LengthSoftness"), 0.28f);
+		coreMaterial->SetScalarParameterValue(TEXT("TrailFalloff"), 0.12f);
 	}
 	if (glowMaterial)
 	{
-		glowMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(18.0f, 1.2f, 0.03f, 1.0f));
-		glowMaterial->SetScalarParameterValue(TEXT("Opacity"), 0.75f);
-		glowMaterial->SetScalarParameterValue(TEXT("EdgeSoftness"), 2.2f);
-		glowMaterial->SetScalarParameterValue(TEXT("LengthSoftness"), 0.8f);
-		glowMaterial->SetScalarParameterValue(TEXT("TrailFalloff"), 3.5f);
+		glowMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(11.0f, 0.95f, 0.012f, 1.0f));
+		glowMaterial->SetScalarParameterValue(TEXT("EdgeSoftness"), 3.5f);
+		glowMaterial->SetScalarParameterValue(TEXT("LengthSoftness"), 0.48f);
+		glowMaterial->SetScalarParameterValue(TEXT("TrailFalloff"), 0.25f);
 	}
 	if (flashMaterial)
 	{
-		flashMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(60.0f, 24.0f, 3.0f, 1.0f));
-		flashMaterial->SetScalarParameterValue(TEXT("Opacity"), 0.85f);
-		flashMaterial->SetScalarParameterValue(TEXT("EdgeSoftness"), 2.0f);
-		flashMaterial->SetScalarParameterValue(TEXT("LengthSoftness"), 2.0f);
+		flashMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(36.0f, 7.0f, 0.35f, 1.0f));
+		flashMaterial->SetScalarParameterValue(TEXT("EdgeSoftness"), 5.0f);
+		flashMaterial->SetScalarParameterValue(TEXT("LengthSoftness"), 5.0f);
 		flashMaterial->SetScalarParameterValue(TEXT("TrailFalloff"), 0.0f);
 	}
+	UpdateVisuals();
 }
 
 void AGEnemyTracer::SetSegment(UStaticMeshComponent* mesh, const FVector& from, const FVector& to,
@@ -127,20 +129,10 @@ void AGEnemyTracer::SetSegment(UStaticMeshComponent* mesh, const FVector& from, 
 
 	const FVector midpoint = (from + to) * 0.5f;
 	const FVector along = delta / length;
-	const FVector toCamera = (cameraLocation - midpoint).GetSafeNormal();
-	FVector right = FVector::CrossProduct(along, toCamera).GetSafeNormal();
-	if (right.IsNearlyZero())
-	{
-		right = FVector::CrossProduct(along,
-			FMath::Abs(along.Z) < 0.9 ? FVector::UpVector : FVector::RightVector).GetSafeNormal();
-	}
-	const FVector normal = FVector::CrossProduct(right, along).GetSafeNormal();
-
-	const float widthScale = FMath::Max(radius * 2.0f, 0.1f) / planeBaseSize;
-	const FMatrix orientation(right, along, normal, FVector::ZeroVector);
-	mesh->SetWorldLocation(midpoint);
-	mesh->SetWorldRotation(orientation.Rotator());
-	mesh->SetWorldScale3D(FVector(widthScale, length / planeBaseSize, 1.0f));
+	const FVector toCamera = cameraLocation - midpoint;
+	const FQuat orientation = FRotationMatrix::MakeFromYZ(along, toCamera).ToQuat();
+	const FVector scale(radius * 2.0f / planeBaseSize, length / planeBaseSize, 1.0f);
+	mesh->SetWorldTransform(FTransform(orientation, midpoint, scale));
 	mesh->SetVisibility(true);
 }
 
@@ -148,14 +140,15 @@ void AGEnemyTracer::Tick(float deltaSeconds)
 {
 	Super::Tick(deltaSeconds);
 	age += deltaSeconds;
+	UpdateVisuals();
+}
 
-	const float travelTime = distance / FMath::Max(Speed, 1.0f);
-	const float headDistance = FMath::Min(distance, age * Speed);
-	const float tailDistance = FMath::Max(0.0f, headDistance - TrailLength);
-	const float fade = age <= travelTime
-		? 1.0f
-		: FMath::Clamp(1.0f - (age - travelTime) / FMath::Max(FadeOutTime, 0.01f), 0.0f, 1.0f);
-
+void AGEnemyTracer::UpdateVisuals()
+{
+	// Show a short leading segment even when the shot arrives after our tick group.
+	const float speed = FMath::Max(Speed, 1.0f);
+	const float headDistance = FMath::Min(distance, FMath::Max(age, 1.0f / 60.0f) * speed);
+	const float fade = 1.0f - FMath::Max(0.0f, age - distance / speed) / FMath::Max(FadeOutTime, 0.01f);
 	if (fade <= 0.0f)
 	{
 		Destroy();
@@ -167,38 +160,39 @@ void AGEnemyTracer::Tick(float deltaSeconds)
 	{
 		return;
 	}
+
+	// The ray and impact stay in world space. Only the flash moves with the weapon.
 	const FVector cameraLocation = camera->GetCameraLocation();
 	const FVector head = start + direction * headDistance;
-	const FVector tail = start + direction * tailDistance;
+	const FVector tail = start + direction * FMath::Max(0.0f, headDistance - TrailLength);
+	const FVector coreTail = start + direction * FMath::Max(0.0f, headDistance - CoreLength);
 	SetSegment(glow, tail, head, GlowRadius, cameraLocation);
-
-	if (headDistance < distance)
-	{
-		const FVector coreTail = start + direction * FMath::Max(0.0f, headDistance - CoreLength);
-		SetSegment(core, coreTail, head, CoreRadius, cameraLocation);
-	}
-	else
-	{
-		core->SetVisibility(false);
-	}
-
-	flash->SetWorldLocation(head);
-	flash->SetWorldRotation(camera->GetCameraRotation());
-	flash->SetWorldScale3D(FVector(FlashRadius * 2.0f / planeBaseSize));
-	flash->SetVisibility(true);
-	flashLight->SetWorldLocation(head);
-	flashLight->SetIntensity(1800.0f * fade);
-	flashLight->SetVisibility(true);
-	if (flashMaterial)
-	{
-		flashMaterial->SetScalarParameterValue(TEXT("Opacity"), 0.85f * fade);
-	}
+	SetSegment(core, coreTail, head, CoreRadius, cameraLocation);
 	if (glowMaterial)
 	{
-		glowMaterial->SetScalarParameterValue(TEXT("Opacity"), 0.75f * fade);
+		glowMaterial->SetScalarParameterValue(TEXT("Opacity"), fade);
 	}
 	if (coreMaterial)
 	{
-		coreMaterial->SetScalarParameterValue(TEXT("Opacity"), 0.95f * fade);
+		coreMaterial->SetScalarParameterValue(TEXT("Opacity"), fade * fade);
+	}
+
+	// A short, stationary burst at the muzzle identifies the shooter on longer shots.
+	const float flashFade = FMath::Max(0.0f, 1.0f - age / 0.085f);
+	flash->SetVisibility(flashFade > 0.0f);
+	flashLight->SetVisibility(flashFade > 0.0f);
+	if (flashFade > 0.0f)
+	{
+		const auto* shooter = Cast<AGNewCommoncar>(GetOwner());
+		const FVector muzzle = IsValid(shooter) ? shooter->GetShotMuzzleLocation() : start;
+		const FQuat rotation = FRotationMatrix::MakeFromZX(cameraLocation - muzzle, FVector::RightVector).ToQuat();
+		const float scale = FlashRadius * (1.0f + flashFade) / planeBaseSize;
+		flash->SetWorldTransform(FTransform(rotation, muzzle, FVector(scale)));
+		flashLight->SetWorldLocation(muzzle);
+		flashLight->SetIntensity(1800.0f * flashFade);
+		if (flashMaterial)
+		{
+			flashMaterial->SetScalarParameterValue(TEXT("Opacity"), flashFade);
+		}
 	}
 }

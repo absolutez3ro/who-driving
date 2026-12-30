@@ -30,6 +30,11 @@ class WHOS_DRIVING_API UGSpawnerDataAsset : public UDataAsset
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TArray<int32> waves;
+
+	// Assets saved before presenceTable store fixed car and bus counts separately.
+	UPROPERTY()
+	TArray<int32> busWaves;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float spawnDistance=500.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)

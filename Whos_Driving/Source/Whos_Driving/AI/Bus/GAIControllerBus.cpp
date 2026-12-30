@@ -2,6 +2,7 @@
 
 #include "AI/Bus/GBusCar.h"
 #include "GBusEnemyDataAsset.h"
+#include "GPlayerCar.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBus, Log, All);
 
@@ -59,14 +60,11 @@ void AGAIControllerBus::Tick(float deltaSeconds)
 		return;
 	}
 
-	const bool bFires = busBrain.IsFiring() && !chaseDriver.IsWrecked();
-	const EGBusGunState gunState = bFires ? EGBusGunState::Firing : (busBrain.IsGunOut() ? EGBusGunState::Deployed : EGBusGunState::Stowed);
-
 	// On the player car's right side the bus has it on its left.
-	bus->SetGun(gunState, busBrain.GetAttackSide() > 0.0f);
-
-	if (!bFires || !commonCarData)
+	const bool left = busBrain.GetAttackSide() > 0.0f;
+	if (!busBrain.IsFiring() || !CanContinueShooting())
 	{
+		bus->SetGun(busBrain.IsGunOut() ? EGBusGunState::Deployed : EGBusGunState::Stowed, left, GetPlayerCarTarget());
 		shotDelay = 0.0f;
 		return;
 	}
@@ -76,7 +74,8 @@ void AGAIControllerBus::Tick(float deltaSeconds)
 	for (int32 shot = 0; shot < busMostShotsPerFrame && shotDelay <= 0.0f; ++shot)
 	{
 		shotDelay += interval;
-		FireShot();
+		const bool fired = FireShot();
+		bus->SetGun(fired ? EGBusGunState::Firing : EGBusGunState::Deployed, left, GetPlayerCarTarget());
 	}
 
 	shotDelay = FMath::Max(shotDelay, 0.0f);

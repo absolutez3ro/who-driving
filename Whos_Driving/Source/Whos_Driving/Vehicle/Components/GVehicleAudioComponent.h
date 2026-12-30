@@ -37,6 +37,7 @@ class WHOS_DRIVING_API UGVehicleAudioComponent : public UActorComponent
 
 public:
 	UGVehicleAudioComponent();
+	float GetReplicatedRpmFraction() const { return float(ReplicatedState.Rpm) / float(MAX_uint16); }
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// Plays a named one-shot locally. Call on each listener for replicated gameplay events.

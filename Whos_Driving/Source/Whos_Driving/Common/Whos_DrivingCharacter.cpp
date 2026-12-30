@@ -75,6 +75,8 @@ AWhos_DrivingCharacter::AWhos_DrivingCharacter()
 void AWhos_DrivingCharacter::PreInitializeComponents()
 {
 	Super::PreInitializeComponents();
+	combatHead->SetCollisionResponseToChannel(ECC_GameTraceChannel6, ECR_Block);
+	combatBody->SetCollisionResponseToChannel(ECC_GameTraceChannel6, ECR_Block);
 
 	// Hit detection must follow the visible chest and head when the waist extends.
 	if (combatComponent->robotAnimations)
